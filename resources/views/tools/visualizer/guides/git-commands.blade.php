@@ -279,7 +279,6 @@ footer{border-top:1px solid var(--line);padding-top:16px !important;
 .tagline{font-family:'JetBrains Mono',monospace;font-weight:700;letter-spacing:.02em;
   color:var(--ink);font-size:clamp(14px,3vw,18px);margin-top:14px}
 
-@media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 @endverbatim
 
@@ -498,7 +497,6 @@ function applyFiles(desired){
   const sZone=document.getElementById("stageFiles");
   const stZone=document.getElementById("stashFiles");
   const zoneOf=z=> z==="stage"?sZone : z==="stash"?stZone : wZone;
-  const reduce=matchMedia("(prefers-reduced-motion:reduce)").matches;
 
   // 1) FIRST — record current positions of files that already exist.
   const first=new Map();
@@ -513,8 +511,7 @@ function applyFiles(desired){
       el.classList.add("leave");
       const gone=el;
       fileReg.delete(name);
-      if(reduce){ gone.remove(); }
-      else setTimeout(()=>gone.remove(),340);
+      setTimeout(()=>gone.remove(),340);
     }
   });
 
@@ -533,11 +530,6 @@ function applyFiles(desired){
     // append in desired order into the right zone
     zoneOf(d.zone).appendChild(el);
   });
-
-  if(reduce){
-    fresh.forEach(({el})=>{});       // no entrance anim
-    return;
-  }
 
   // 4) LAST/INVERT/PLAY for pre-existing files that moved.
   fileReg.forEach((el,name)=>{
@@ -778,7 +770,6 @@ const show=el=>el.classList.add("shown");
 function drawGraph(count,opts={}){
   const g=document.getElementById("graph");g.innerHTML="";
   seqToken++; const myToken=seqToken;
-  const reduce=matchMedia("(prefers-reduced-motion:reduce)").matches;
 
   const x=100, baseY=150, gap=28;
   const pts=[];
@@ -876,12 +867,6 @@ function drawGraph(count,opts={}){
   }
 
   /* ---------- sequence the reveal ---------- */
-  if(reduce){
-    // no motion: reveal everything instantly
-    [...g.querySelectorAll(".edge")].forEach(e=>e.style.strokeDashoffset=0);
-    [...g.querySelectorAll(".node-in,.lbl-in")].forEach(show);
-    return;
-  }
   const step=(fn,delay)=>setTimeout(()=>{ if(myToken===seqToken) fn(); },delay);
   let t=60;
   const hold=opts.flyCommit;                 // top commit revealed later by the fly-in

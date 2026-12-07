@@ -210,7 +210,6 @@ footer{border-top:1px solid var(--line);padding-top:16px !important; margin-top:
 .counter{font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--primary);border:1px solid var(--line);border-radius:8px;padding:6px 12px}
 .tagline{font-family:'JetBrains Mono',monospace;font-weight:700;color:var(--ink);font-size:clamp(14px,3vw,18px);margin-top:14px}
 
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 @endverbatim
 

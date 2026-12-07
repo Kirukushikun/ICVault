@@ -287,7 +287,6 @@ footer{margin-top:26px;border-top:1px solid var(--line);padding-top:16px;display
 .tagline{font-family:'JetBrains Mono',monospace;font-weight:700;color:var(--ink);
   font-size:clamp(14px,3vw,18px);margin-top:14px}
 
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 @endverbatim
 
@@ -401,12 +400,10 @@ function rows(list, stateFn){
 /* Steps are sequences, and a step can be abandoned halfway through — every
    delayed piece of work carries the token of the step that scheduled it and
    drops out if the reader has moved on. */
-const REDUCED = window.matchMedia
-  && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 let seq = 0;
 
 function after(ms, fn, tok){
-  window.setTimeout(()=>{ if(tok===seq) fn(); }, REDUCED ? 0 : ms);
+  window.setTimeout(()=>{ if(tok===seq) fn(); }, ms);
 }
 
 /* ---------- execution order ---------- */
@@ -666,7 +663,7 @@ function renderStatement(step){
     let cls=state, style="";
     if(state==="current"){
       cls+=" typing"+(i===lastCurrent?" tip":"");
-      style=` style="transition-delay:${REDUCED?0:ci*230}ms"`;
+      style=` style="transition-delay:${ci*230}ms"`;
       ci++;
     }
     return `<div class="q-line ${cls}">`
@@ -850,12 +847,10 @@ function chainRender(spec, tok){
   const leaving=[];
   rowReg.forEach((tr,key)=>{
     if(!wanted.has(key)){
-      if(!REDUCED){
-        const r=tr.getBoundingClientRect(), pr=body.getBoundingClientRect();
-        tr.style.position="absolute";
-        tr.style.top=(r.top-pr.top)+"px";
-        tr.style.left="0"; tr.style.right="0"; tr.style.width="100%";
-      }
+      const r=tr.getBoundingClientRect(), pr=body.getBoundingClientRect();
+      tr.style.position="absolute";
+      tr.style.top=(r.top-pr.top)+"px";
+      tr.style.left="0"; tr.style.right="0"; tr.style.width="100%";
       tr.classList.add("leaving");
       leaving.push([key,tr]);
       rowReg.delete(key);                 // no longer a tracked survivor
@@ -879,12 +874,12 @@ function chainRender(spec, tok){
     // rewritten yet. Beat two: it turns amber and the new value slides in. This
     // makes "matched, then modified" two visible moments instead of one flash.
     if(next==="changed"){
-      const base = REDUCED ? 0 : si*90; si++;
+      const base = si*90; si++;
       // beat one — old value, grey selected (skip cell rewrite so the was→now
       // markup doesn't appear yet; the old number is already in the cell)
       after(base, ()=>setRowState(tr,"selected"), tok);
       // beat two — swap in was→now markup and flip to amber changed
-      after(base + (REDUCED?0:520), ()=>{
+      after(base + 520, ()=>{
         spec.cols.forEach((c,ci)=>{
           const td=tr.children[ci], p=cellParts(t.r.c,c);
           if(td && td.innerHTML!==p.inner) td.innerHTML=p.inner;
@@ -900,7 +895,7 @@ function chainRender(spec, tok){
       if(td && td.innerHTML!==p.inner) td.innerHTML=p.inner;
     });
     if(next===prev){ return; }              // nothing to animate for this row
-    const delay = REDUCED ? 0 : si*90;      // walk down the table
+    const delay = si*90;      // walk down the table
     si++;
     after(delay, ()=>setRowState(tr, next), tok);
   });
@@ -925,7 +920,7 @@ function chainRender(spec, tok){
   // INVERT + PLAY — offset each survivor back to where it was, then release
   // next frame so it eases to its sorted spot. Runs in the same frame as the
   // leavers' fade, so the sort reads as a single continuous motion.
-  if(!REDUCED) rowReg.forEach((tr,key)=>{
+  rowReg.forEach((tr,key)=>{
     const was=first.get(key);
     if(!was) return;
     const dy=was.top-tr.getBoundingClientRect().top;
@@ -999,9 +994,8 @@ function select(i){
 
   // The fold is how you arrive at a grouped table, so it plays on the way in.
   // Coming back from HAVING the table is already grouped and replaying it
-  // would be the reset this whole mechanism exists to avoid. With motion
-  // reduced every delay is zero, so it would flash rather than teach.
-  if(step.pre && !REDUCED && !chained){
+  // would be the reset this whole mechanism exists to avoid.
+  if(step.pre && !chained){
     paintResult(step.pre(), tok, false);
     after(1250, ()=>$("resultTable").classList.add("folding"), tok);
     after(1500, ()=>{ $("resultTable").classList.remove("folding");

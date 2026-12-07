@@ -66,7 +66,7 @@ return [
         'accent' => '#7C5CFC',
         'route' => 'lab.index',
         'route_pattern' => 'lab.*',
-        'status' => 'beta',
+        'status' => 'active',
         'enabled' => true,
         'summary' => LabTool::class,
     ],
