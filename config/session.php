@@ -143,7 +143,9 @@ return [
     |
     */
 
-    'path' => env('SESSION_PATH', '/'),
+    // Hardcoded: Git Bash rewrites an inherited SESSION_PATH=/ into
+    // "C:/Program Files/Git/", which silently breaks every login.
+    'path' => '/',
 
     /*
     |--------------------------------------------------------------------------

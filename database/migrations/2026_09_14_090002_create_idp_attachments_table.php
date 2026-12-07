@@ -13,7 +13,8 @@ return new class extends Migration
     {
         Schema::create('idp_attachments', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('activity_id')->constrained('idp_activities')->cascadeOnDelete();
+            $table->unsignedTinyInteger('activity_id');
+            $table->foreign('activity_id')->references('id')->on('idp_activities')->cascadeOnDelete();
             $table->string('disk')->default('local');
             $table->string('path');
             $table->string('original_name');

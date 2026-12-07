@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['id', 'area', 'objective', 'description', 'type', 'status', 'target_date', 'notes'])]
+#[Fillable(['id', 'position', 'area', 'objective', 'description', 'type', 'status', 'target_date', 'notes'])]
 class IdpActivity extends Model
 {
     /** Id is the activity's stable seed index (0-29), not auto-incrementing. */

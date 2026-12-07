@@ -86,6 +86,41 @@ class IdpTrackerApiTest extends TestCase
             ->assertInvalid('status');
     }
 
+    // ---------------------------------------------------------------- order
+
+    public function test_reorder_saves_positions_and_topics_and_state_follows_it(): void
+    {
+        $ids = IdpActivity::orderBy('id')->pluck('id')->reverse()->values();
+
+        $order = $ids->map(fn (int $id) => [
+            'id' => $id,
+            'area' => $id === 0 ? 'Brand New Topic' : IdpActivity::find($id)->area,
+        ])->all();
+
+        $this->putJson(route('lab.idp.reorder'), ['order' => $order])->assertNoContent();
+
+        $state = $this->getJson(route('lab.idp.state'))->assertOk();
+        $this->assertSame($ids->all(), array_column($state->json('activities'), 'id'));
+        $this->assertSame('Brand New Topic', IdpActivity::find(0)->area);
+        $this->assertSame(29, IdpActivity::find(0)->position);
+    }
+
+    public function test_reorder_must_include_every_activity(): void
+    {
+        $this->putJson(route('lab.idp.reorder'), [
+            'order' => [['id' => 0, 'area' => 'Only one']],
+        ])->assertInvalid('order');
+    }
+
+    public function test_reorder_rejects_topic_names_that_would_break_the_page(): void
+    {
+        $order = IdpActivity::orderBy('id')->get()
+            ->map(fn (IdpActivity $a) => ['id' => $a->id, 'area' => $a->id === 0 ? 'Bad "quote"' : $a->area])
+            ->all();
+
+        $this->putJson(route('lab.idp.reorder'), ['order' => $order])->assertInvalid('order.0.area');
+    }
+
     // --------------------------------------------------------------- sources
 
     public function test_a_source_can_be_added_and_deleted(): void

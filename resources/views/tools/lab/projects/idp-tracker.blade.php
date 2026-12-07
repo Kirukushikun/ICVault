@@ -201,6 +201,20 @@
   .lab-project .saved-flash{position:fixed;bottom:20px;right:20px;background:var(--accent);color:#fff;font-weight:600;
     font-size:13px;padding:10px 16px;border-radius:10px;opacity:0;transition:.3s;pointer-events:none;z-index:100}
   .lab-project .saved-flash.show{opacity:1}
+  .lab-project .org-note{font-size:12.5px;color:var(--muted);margin-bottom:12px}
+  .lab-project .org-topic{border:1px solid var(--line);border-radius:12px;background:var(--panel);margin-bottom:12px;overflow:hidden}
+  .lab-project .org-head{display:flex;align-items:center;gap:10px;padding:12px 16px;background:var(--panel2);border-bottom:1px solid var(--line)}
+  .lab-project .org-head .title{flex:1;font-weight:600;font-size:14px}
+  .lab-project .org-row{display:flex;align-items:center;gap:10px;padding:9px 16px;border-bottom:1px solid var(--line)}
+  .lab-project .org-row:last-child{border-bottom:none}
+  .lab-project .org-row .obj{flex:1;min-width:0;font-size:13px;font-weight:400}
+  .lab-project .org-btn{background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:7px;
+    width:28px;height:28px;cursor:pointer;font-size:12px;flex-shrink:0;padding:0}
+  .lab-project .org-btn:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+  .lab-project .org-btn:disabled{opacity:.3;cursor:default}
+  .lab-project .org-row select{font-size:12px;padding:5px 8px;max-width:220px}
+  .lab-project #orgBtn.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  @media (max-width:640px){.lab-project .org-row{flex-wrap:wrap}.lab-project .org-row select{max-width:none;flex:1}}
   .lab-project .del{color:var(--hold);background:none;border:none;font-size:11px;cursor:pointer;letter-spacing:0;text-transform:none;font-family:'Roboto',sans-serif;font-weight:400}
 </style>
 
@@ -211,6 +225,7 @@
       <div class="sub">Iverson Craig G. Guno · Web Developer → Senior Web Developer · Started Sep 1, 2025</div>
     </div>
     <div class="toolbar">
+      <button id="orgBtn" onclick="toggleOrganize()">⇅ Organize</button>
       <button onclick="exportJSON()">↓ Export</button>
       <input type="file" id="fileUploadInput" multiple style="display:none">
       <button class="primary" onclick="openPrint()">🖨 Print Summary</button>
@@ -371,6 +386,10 @@ function render(){
 
   const areas=[...new Set(state.activities.map(a=>a.area))];
   const host=document.getElementById('comps');host.innerHTML='';
+  document.querySelector('.lab-project .filters').style.display=organizing?'none':'';
+  document.getElementById('orgBtn').classList.toggle('on',organizing);
+  document.getElementById('orgBtn').textContent=organizing?'✓ Done organizing':'⇅ Organize';
+  if(organizing){renderOrganize(host,areas);renderNudges();renderChart();renderReviews();return;}
   areas.forEach(area=>{
     let items=state.activities.filter(a=>a.area===area);
     let visible=items.filter(a=>
@@ -623,6 +642,96 @@ async function setField(id,f,v){
 }
 function toggleComp(area){openAreas[area]=!(openAreas[area]===true);render();}
 function toggleNotes(id){document.getElementById('nb'+id).classList.toggle('open');}
+
+// ---- Organize mode: reorder/move/rename topics ----
+// Array order of state.activities IS the saved order; topics appear in the
+// order of their first activity. Handlers take indexes, never names.
+let organizing=false;
+function toggleOrganize(){organizing=!organizing;render();}
+function topicGroups(){
+  const groups=[];
+  state.activities.forEach(a=>{
+    let g=groups.find(g=>g.area===a.area);
+    if(!g){g={area:a.area,items:[]};groups.push(g);}
+    g.items.push(a);
+  });
+  return groups;
+}
+function flattenGroups(groups){state.activities=groups.flatMap(g=>g.items);}
+function cleanTopicName(s){return (s||'').replace(/[<>"'\\]/g,'').trim().slice(0,190);}
+async function saveOrder(){
+  try{
+    await api('PUT',`${API}/order`,{order:state.activities.map(a=>({id:a.id,area:a.area}))});
+    flash();
+  }catch(e){
+    alert('Could not save the new order: '+e.message);
+    await load();
+  }
+  render();
+}
+function moveTopic(gi,dir){
+  const groups=topicGroups(),to=gi+dir;
+  if(to<0||to>=groups.length)return;
+  [groups[gi],groups[to]]=[groups[to],groups[gi]];
+  flattenGroups(groups);saveOrder();
+}
+function moveActivity(gi,ai,dir){
+  const groups=topicGroups(),items=groups[gi].items,to=ai+dir;
+  if(to<0||to>=items.length)return;
+  [items[ai],items[to]]=[items[to],items[ai]];
+  flattenGroups(groups);saveOrder();
+}
+function renameTopic(gi){
+  const groups=topicGroups(),g=groups[gi];
+  const name=cleanTopicName(prompt('Rename topic',g.area));
+  if(!name||name===g.area)return;
+  if(groups.some(o=>o!==g&&o.area===name)&&!confirm(`"${name}" already exists — merge these activities into it?`))return;
+  g.items.forEach(a=>a.area=name);
+  flattenGroups(topicGroups());saveOrder();
+}
+function changeTopic(id,sel){
+  const a=state.activities.find(x=>x.id===id);
+  let name=sel.value;
+  if(name==='__new__'){
+    name=cleanTopicName(prompt('New topic name'));
+    if(!name){render();return;}
+  }
+  if(name===a.area)return;
+  // Moved activity lands at the bottom of its new topic.
+  state.activities=state.activities.filter(x=>x!==a);
+  a.area=name;
+  const lastIdx=state.activities.map(x=>x.area).lastIndexOf(name);
+  state.activities.splice(lastIdx<0?state.activities.length:lastIdx+1,0,a);
+  saveOrder();
+}
+function renderOrganize(host,areas){
+  const groups=topicGroups();
+  const note=document.createElement('div');
+  note.className='org-note';
+  note.textContent='Use ▲ ▼ to reorder topics and activities, the dropdown to move an activity to another topic, and ✎ to rename a topic. Changes save as you go.';
+  host.appendChild(note);
+  groups.forEach((g,gi)=>{
+    const div=document.createElement('div');
+    div.className='org-topic';
+    const opts=areas.map(t=>`<option value="${escAttr(t)}"${t===g.area?' selected':''}>${escAttr(t)}</option>`).join('')+'<option value="__new__">+ New topic…</option>';
+    div.innerHTML=`
+      <div class="org-head">
+        <button class="org-btn" title="Move topic up" onclick="moveTopic(${gi},-1)" ${gi===0?'disabled':''}>▲</button>
+        <button class="org-btn" title="Move topic down" onclick="moveTopic(${gi},1)" ${gi===groups.length-1?'disabled':''}>▼</button>
+        <span class="title">${escAttr(g.area)}</span>
+        <button class="org-btn" title="Rename topic" onclick="renameTopic(${gi})">✎</button>
+      </div>
+      ${g.items.map((a,ai)=>`
+        <div class="org-row">
+          <button class="org-btn" title="Move up" onclick="moveActivity(${gi},${ai},-1)" ${ai===0?'disabled':''}>▲</button>
+          <button class="org-btn" title="Move down" onclick="moveActivity(${gi},${ai},1)" ${ai===g.items.length-1?'disabled':''}>▼</button>
+          <span class="tag ${typeMeta[a.type].cls}">${a.type}</span>
+          <span class="obj">${escAttr(a.obj)}</span>
+          <select title="Move to topic" onchange="changeTopic(${a.id},this)">${opts}</select>
+        </div>`).join('')}`;
+    host.appendChild(div);
+  });
+}
 function toggleAll(open){
   [...new Set(state.activities.map(a=>a.area))].forEach(a=>openAreas[a]=open);
   render();

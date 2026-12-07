@@ -2,8 +2,10 @@
 
 namespace App\Tools\Quiz\Livewire;
 
+use App\Tools\Quiz\Enums\Difficulty;
 use App\Tools\Quiz\Enums\QuestionType;
 use App\Tools\Quiz\Models\Attempt;
+use App\Tools\Quiz\Models\Category;
 use App\Tools\Quiz\Models\Question;
 use App\Tools\Quiz\Models\QuizPreference;
 use App\Tools\Quiz\Models\QuizSession as QuizSessionModel;
@@ -17,6 +19,14 @@ class QuizRunner extends Component
     public string $screen = 'setup';
 
     public ?string $mode = null;
+
+    /** 'all' or a Difficulty value. */
+    public string $difficulty = 'all';
+
+    /** 'all' or a Category id. */
+    public string $subject = 'all';
+
+    public bool $noMatches = false;
 
     /** @var array<int, array<string, mixed>> */
     public array $pool = [];
@@ -79,10 +89,10 @@ class QuizRunner extends Component
     public function modeOptions(): array
     {
         $counts = [
-            'shuffle' => Question::count(),
-            'mc' => Question::where('type', QuestionType::MultipleChoice)->count(),
-            'fill' => Question::where('type', QuestionType::FillBlank)->count(),
-            'code' => Question::where('type', QuestionType::Code)->count(),
+            'shuffle' => $this->filteredQuery()->count(),
+            'mc' => $this->filteredQuery()->where('type', QuestionType::MultipleChoice)->count(),
+            'fill' => $this->filteredQuery()->where('type', QuestionType::FillBlank)->count(),
+            'code' => $this->filteredQuery()->where('type', QuestionType::Code)->count(),
         ];
 
         return collect(self::MODE_META)->map(fn (array $meta, string $mode) => [
@@ -100,6 +110,26 @@ class QuizRunner extends Component
     public function selectMode(string $mode): void
     {
         $this->mode = $mode;
+        $this->noMatches = false;
+    }
+
+    public function selectDifficulty(string $difficulty): void
+    {
+        $this->difficulty = Difficulty::tryFrom($difficulty) ? $difficulty : 'all';
+        $this->noMatches = false;
+    }
+
+    public function selectSubject(string $subject): void
+    {
+        $this->subject = Category::whereKey($subject)->exists() ? $subject : 'all';
+        $this->noMatches = false;
+    }
+
+    private function filteredQuery()
+    {
+        return Question::query()
+            ->when($this->difficulty !== 'all', fn ($q) => $q->where('difficulty', $this->difficulty))
+            ->when($this->subject !== 'all', fn ($q) => $q->where('category_id', $this->subject));
     }
 
     public function start(): void
@@ -108,7 +138,7 @@ class QuizRunner extends Component
             return;
         }
 
-        $query = Question::with('category');
+        $query = $this->filteredQuery()->with('category');
 
         if ($this->mode !== 'shuffle') {
             $query->where('type', self::MODE_TYPE[$this->mode]);
@@ -120,7 +150,15 @@ class QuizRunner extends Component
             $query->oldest();
         }
 
-        $this->pool = $query->get()->map(fn (Question $q) => [
+        $questions = $query->get();
+
+        if ($questions->isEmpty()) {
+            $this->noMatches = true;
+
+            return;
+        }
+
+        $this->pool = $questions->map(fn (Question $q) => [
             'id' => $q->id,
             'type' => $q->type->value,
             'diff' => $q->difficulty->value,
@@ -213,6 +251,21 @@ class QuizRunner extends Component
         $this->next();
     }
 
+    private function filterLabel(): string
+    {
+        $parts = [];
+
+        if ($this->difficulty !== 'all') {
+            $parts[] = ucfirst($this->difficulty);
+        }
+
+        if ($this->subject !== 'all') {
+            $parts[] = Category::find($this->subject)?->name;
+        }
+
+        return implode(' · ', array_filter($parts));
+    }
+
     private function resetAnswerState(): void
     {
         $this->answered = false;
@@ -229,6 +282,9 @@ class QuizRunner extends Component
             'modeOptions' => $this->modeOptions(),
             'current' => $this->currentQuestion(),
             'modeLabel' => $this->mode ? self::MODE_META[$this->mode]['name'] : '',
+            'difficulties' => Difficulty::cases(),
+            'categories' => Category::orderBy('name')->get(['id', 'name']),
+            'filterLabel' => $this->filterLabel(),
         ]);
     }
 }

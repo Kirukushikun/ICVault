@@ -10,6 +10,29 @@
                 </div>
             </div>
 
+            <div class="grid grid-cols-2 max-[820px]:grid-cols-1 gap-3.5 mb-5">
+                <div class="card p-[16px_18px]">
+                    <div class="text-[10px] font-semibold tracking-[0.18em] uppercase text-text-muted mb-2.5">Difficulty</div>
+                    <div class="flex flex-wrap gap-2">
+                        @foreach (['all' => 'All', ...collect($difficulties)->mapWithKeys(fn ($d) => [$d->value => ucfirst($d->value)])->all()] as $value => $label)
+                            <button type="button" wire:click="selectDifficulty('{{ $value }}')"
+                                    class="text-[11px] font-semibold px-3.5 py-1.5 rounded-full border transition-all {{ $difficulty === $value ? 'border-red/50 text-[#ec5c86] bg-red/10' : 'border-border text-text-muted hover:border-red/35' }}">{{ $label }}</button>
+                        @endforeach
+                    </div>
+                </div>
+                <div class="card p-[16px_18px]">
+                    <div class="text-[10px] font-semibold tracking-[0.18em] uppercase text-text-muted mb-2.5">Target Subject</div>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" wire:click="selectSubject('all')"
+                                class="text-[11px] font-semibold px-3.5 py-1.5 rounded-full border transition-all {{ $subject === 'all' ? 'border-red/50 text-[#ec5c86] bg-red/10' : 'border-border text-text-muted hover:border-red/35' }}">All</button>
+                        @foreach ($categories as $category)
+                            <button type="button" wire:click="selectSubject('{{ $category->id }}')"
+                                    class="text-[11px] font-semibold px-3.5 py-1.5 rounded-full border transition-all {{ (string) $subject === (string) $category->id ? 'border-red/50 text-[#ec5c86] bg-red/10' : 'border-border text-text-muted hover:border-red/35' }}">{{ $category->name }}</button>
+                        @endforeach
+                    </div>
+                </div>
+            </div>
+
             <div class="grid grid-cols-2 gap-3.5 mb-7">
                 @foreach ($modeOptions as $option)
                     <div wire:click="selectMode('{{ $option['mode'] }}')"
@@ -26,6 +49,10 @@
                 @endforeach
             </div>
 
+            @if ($noMatches)
+                <div class="text-[12px] text-[#ec5c86] mb-3 text-right">No questions match that difficulty and subject for this mode — try loosening a filter.</div>
+            @endif
+
             <div class="flex justify-end">
                 <button wire:click="start"
                         class="px-8 py-3.5 rounded-xl text-white text-[13px] font-bold tracking-[0.08em] uppercase transition-all {{ $mode ? 'opacity-100 hover:-translate-y-0.5' : 'opacity-35 pointer-events-none' }}"
@@ -40,8 +67,8 @@
                 <div class="text-[10px] font-semibold tracking-[0.25em] uppercase text-red mb-1.5">Session</div>
                 <div class="font-display text-[28px] font-bold tracking-wide">Daily Quiz</div>
                 <div class="text-[12.5px] text-text-muted mt-1.5 font-light flex items-center gap-2.5">
-                    <span>{{ $modeLabel }}</span>
-                    <button wire:click="exit" class="text-[10px] text-text-muted underline tracking-[0.06em]">← Change mode</button>
+                    <span>{{ $modeLabel }}@if ($filterLabel) · {{ $filterLabel }}@endif</span>
+                    <button wire:click="exit" class="text-[10px] text-text-muted underline tracking-[0.06em]">← Change setup</button>
                 </div>
             </div>
 

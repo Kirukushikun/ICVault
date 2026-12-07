@@ -103,6 +103,7 @@ final class IdpSeedData
             [$area, $objective, $description, $type, $status] = $row;
 
             IdpActivity::updateOrCreate(['id' => $id], [
+                'position' => $id,
                 'area' => $area,
                 'objective' => $objective,
                 'description' => $description,

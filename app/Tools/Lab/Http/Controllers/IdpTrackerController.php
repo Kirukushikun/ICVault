@@ -10,6 +10,7 @@ use App\Tools\Lab\Models\IdpSnapshot;
 use App\Tools\Lab\Models\IdpSource;
 use App\Tools\Lab\Services\IdpTrackerService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -27,6 +28,7 @@ final class IdpTrackerController
     {
         return response()->json([
             'activities' => IdpActivity::with(['sources', 'attachments'])
+                ->orderBy('position')
                 ->orderBy('id')
                 ->get()
                 ->map($this->activityPayload(...)),
@@ -59,6 +61,33 @@ final class IdpTrackerController
                 'pct' => $s->overall_pct,
             ]),
         ]);
+    }
+
+    /**
+     * Saves the whole layout at once: array order becomes each activity's
+     * position, and its `area` is the topic it sits under — which covers
+     * reordering topics, reordering within one, moving between topics, and
+     * renaming a topic in a single request.
+     */
+    public function reorder(Request $request)
+    {
+        $data = $request->validate([
+            'order' => ['required', 'array', 'size:'.IdpActivity::count()],
+            'order.*.id' => ['required', 'integer', 'distinct', 'exists:idp_activities,id'],
+            // The front end interpolates topic names into inline handlers.
+            'order.*.area' => ['required', 'string', 'max:190', 'not_regex:/[<>"\'\\\\]/'],
+        ]);
+
+        DB::transaction(function () use ($data) {
+            foreach ($data['order'] as $position => $row) {
+                IdpActivity::whereKey($row['id'])->update([
+                    'position' => $position,
+                    'area' => trim($row['area']),
+                ]);
+            }
+        });
+
+        return response()->noContent();
     }
 
     public function storeSource(Request $request, IdpActivity $activity)

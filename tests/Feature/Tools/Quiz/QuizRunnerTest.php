@@ -38,6 +38,36 @@ class QuizRunnerTest extends TestCase
             ->assertCount('pool', 2);
     }
 
+    public function test_difficulty_and_subject_filters_narrow_the_pool(): void
+    {
+        $php = Category::factory()->create();
+        $sql = Category::factory()->create();
+        Question::factory()->for($php)->fillBlank('a')->create(['difficulty' => 'easy']);
+        Question::factory()->for($php)->fillBlank('b')->create(['difficulty' => 'hard']);
+        Question::factory()->for($sql)->fillBlank('c')->create(['difficulty' => 'hard']);
+
+        Livewire::test(QuizRunner::class)
+            ->call('selectMode', 'shuffle')
+            ->call('selectDifficulty', 'hard')
+            ->call('selectSubject', (string) $php->id)
+            ->call('start')
+            ->assertSet('screen', 'active')
+            ->assertCount('pool', 1);
+    }
+
+    public function test_starting_with_no_matching_questions_stays_on_setup(): void
+    {
+        $category = Category::factory()->create();
+        Question::factory()->for($category)->fillBlank('a')->create(['difficulty' => 'easy']);
+
+        Livewire::test(QuizRunner::class)
+            ->call('selectMode', 'shuffle')
+            ->call('selectDifficulty', 'hard')
+            ->call('start')
+            ->assertSet('screen', 'setup')
+            ->assertSet('noMatches', true);
+    }
+
     public function test_shuffle_mode_includes_every_question_type(): void
     {
         $category = Category::factory()->create();

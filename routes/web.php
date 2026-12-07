@@ -68,6 +68,7 @@ Route::middleware('auth')->group(function () {
         // never has a chance to be swallowed by it.
         Route::prefix('idp-tracker')->name('idp.')->group(function () {
             Route::get('/state', [IdpTrackerController::class, 'state'])->name('state');
+            Route::put('/order', [IdpTrackerController::class, 'reorder'])->name('reorder');
             Route::patch('/activities/{activity}', [IdpTrackerController::class, 'updateActivity'])->name('activities.update');
             Route::post('/activities/{activity}/sources', [IdpTrackerController::class, 'storeSource'])->name('sources.store');
             Route::delete('/sources/{source}', [IdpTrackerController::class, 'destroySource'])->name('sources.destroy');
