@@ -77,6 +77,7 @@ Route::middleware('auth')->group(function () {
             Route::delete('/attachments/{attachment}', [IdpTrackerController::class, 'destroyAttachment'])->name('attachments.destroy');
             Route::post('/reviews', [IdpTrackerController::class, 'storeReview'])->name('reviews.store');
             Route::delete('/reviews/{review}', [IdpTrackerController::class, 'destroyReview'])->name('reviews.destroy');
+            Route::post('/import', [IdpTrackerController::class, 'import'])->name('import');
             Route::post('/reset', [IdpTrackerController::class, 'reset'])->name('reset');
         });
 

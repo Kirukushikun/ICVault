@@ -53,6 +53,33 @@ class AuthTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_login_is_locked_for_a_minute_after_five_failed_attempts(): void
+    {
+        $user = User::factory()->create(['password' => 'password']);
+
+        $page = Livewire::test(LoginPage::class)
+            ->set('email', $user->email)
+            ->set('password', 'wrong-password');
+
+        for ($i = 0; $i < 5; $i++) {
+            $page->call('login');
+        }
+
+        // Locked out: even the correct password is refused.
+        $page->set('password', 'password')
+            ->call('login')
+            ->assertHasErrors('email')
+            ->assertSee('Too many attempts');
+
+        $this->assertGuest();
+
+        $this->travel(61)->seconds();
+
+        $page->call('login')->assertRedirect(route('hub'));
+
+        $this->assertAuthenticatedAs($user);
+    }
+
     public function test_authenticated_user_can_reach_every_app_route(): void
     {
         $user = User::factory()->create();

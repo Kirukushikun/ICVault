@@ -176,6 +176,40 @@ final class IdpTrackerController
         return response()->noContent();
     }
 
+    /**
+     * Takes the file the Export button produces. Objective, description and
+     * type are fixed seed content, so they're ignored; attachments are too,
+     * because the export only lists their names, not their contents.
+     */
+    public function import(Request $request)
+    {
+        $statuses = implode(',', array_column(IdpActivityStatus::cases(), 'value'));
+
+        $data = $request->validate([
+            'activities' => ['required', 'array', 'size:'.IdpActivity::count()],
+            'activities.*.id' => ['required', 'integer', 'distinct', 'exists:idp_activities,id'],
+            'activities.*.area' => ['required', 'string', 'max:190', 'not_regex:/[<>"\'\\\\]/'],
+            'activities.*.status' => ['required', 'string', 'in:'.$statuses],
+            'activities.*.target' => ['nullable', 'date'],
+            'activities.*.notes' => ['nullable', 'string'],
+            'activities.*.sources' => ['present', 'array'],
+            'activities.*.sources.*.label' => ['nullable', 'string', 'max:190'],
+            'activities.*.sources.*.url' => ['required', 'url', 'max:2048'],
+            'reviews' => ['present', 'array'],
+            'reviews.*.date' => ['required', 'date'],
+            'reviews.*.progress' => ['nullable', 'string'],
+            'reviews.*.challenge' => ['nullable', 'string'],
+            'reviews.*.adjust' => ['nullable', 'string'],
+            'history' => ['present', 'array'],
+            'history.*.date' => ['required', 'date'],
+            'history.*.pct' => ['required', 'integer', 'between:0,100'],
+        ]);
+
+        $this->service->import($data);
+
+        return response()->noContent();
+    }
+
     public function reset()
     {
         $this->service->reset();

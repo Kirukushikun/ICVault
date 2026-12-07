@@ -16,6 +16,8 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
-            fn (Request $request) => $request->is('api/*'),
+            // expectsJson() covers the IDP Tracker's fetch() calls, which
+            // would otherwise get a redirect in place of a validation error.
+            fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
     })->create();

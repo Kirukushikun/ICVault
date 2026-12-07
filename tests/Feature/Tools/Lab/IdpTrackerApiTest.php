@@ -222,4 +222,45 @@ class IdpTrackerApiTest extends TestCase
         $this->assertDatabaseHas('idp_attachments', ['id' => $attachment->id]);
         $this->assertDatabaseHas('idp_reviews', ['id' => $review->id]);
     }
+
+    // --------------------------------------------------------------- import
+
+    public function test_importing_an_export_restores_progress_without_duplicating(): void
+    {
+        $activity = IdpActivity::find(3);
+        $activity->update(['status' => 'Completed', 'notes' => 'Audit done', 'target_date' => '2026-10-01']);
+        $activity->sources()->create(['label' => 'OWASP', 'url' => 'https://owasp.org']);
+        IdpReview::create(['review_date' => '2026-09-30', 'progress' => 'Good']);
+        IdpSnapshot::create(['snapshot_date' => '2026-09-30', 'overall_pct' => 40]);
+
+        $export = $this->getJson(route('lab.idp.state'))->json();
+
+        IdpSeedData::apply();
+        IdpSource::query()->delete();
+        IdpReview::query()->delete();
+        IdpSnapshot::query()->delete();
+
+        $this->postJson(route('lab.idp.import'), $export)->assertNoContent();
+        $this->postJson(route('lab.idp.import'), $export)->assertNoContent();
+
+        $activity->refresh();
+        $this->assertSame('Completed', $activity->status->value);
+        $this->assertSame('Audit done', $activity->notes);
+        $this->assertSame('2026-10-01', $activity->target_date->toDateString());
+        $this->assertSame(1, IdpSource::count());
+        $this->assertSame(1, IdpReview::count());
+        $this->assertSame(40, IdpSnapshot::whereDate('snapshot_date', '2026-09-30')->value('overall_pct'));
+        $this->assertSame(2, IdpSnapshot::count()); // the imported day plus today
+    }
+
+    public function test_an_invalid_import_changes_nothing(): void
+    {
+        $export = $this->getJson(route('lab.idp.state'))->json();
+        $export['activities'][0]['notes'] = 'should not be saved';
+        $export['activities'][29]['status'] = 'Nonsense';
+
+        $this->postJson(route('lab.idp.import'), $export)->assertUnprocessable();
+
+        $this->assertNull(IdpActivity::find(0)->notes);
+    }
 }

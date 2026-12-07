@@ -227,6 +227,8 @@
     <div class="toolbar">
       <button id="orgBtn" onclick="toggleOrganize()">⇅ Organize</button>
       <button onclick="exportJSON()">↓ Export</button>
+      <button onclick="document.getElementById('importInput').click()">↑ Import</button>
+      <input type="file" id="importInput" accept=".json,application/json" style="display:none" onchange="importJSON(this)">
       <input type="file" id="fileUploadInput" multiple style="display:none">
       <button class="primary" onclick="openPrint()">🖨 Print Summary</button>
       <button onclick="resetAll()">↺ Reset</button>
@@ -328,7 +330,10 @@ async function api(method,url,body){
   if(body instanceof FormData) opts.body=body;
   else if(body!==undefined){ opts.headers['Content-Type']='application/json'; opts.body=JSON.stringify(body); }
   const res=await fetch(url,opts);
-  if(!res.ok) throw new Error('Request failed ('+res.status+')');
+  if(!res.ok){
+    const err=await res.json().catch(()=>null);
+    throw new Error(err?.message||'Request failed ('+res.status+')');
+  }
   return res.status===204 ? null : res.json();
 }
 
@@ -809,11 +814,26 @@ function renderReviews(){
   </div>`).join('');
 }
 
-// export / reset
+// export / import / reset
 function exportJSON(){
   const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
   const u=URL.createObjectURL(blob);const a=document.createElement('a');
   a.href=u;a.download='idp-progress-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(u);
+}
+async function importJSON(input){
+  const file=input.files[0];
+  input.value=''; // so picking the same file again still fires onchange
+  if(!file)return;
+  if(!confirm(`Import "${file.name}"? Statuses, notes, target dates and topic order will be replaced by the file's. Missing sources and reviews are added; nothing is deleted. Attached files are not included.`))return;
+  try{
+    let data;
+    try{ data=JSON.parse(await file.text()); }
+    catch(e){ throw new Error('That file is not valid JSON.'); }
+    await api('POST',`${API}/import`,data);
+    await load();
+    render();
+    flash();
+  }catch(e){ alert('Could not import: '+e.message); }
 }
 async function resetAll(){
   if(!confirm('Reset every activity\'s status, notes, and target date back to the original IDP? Sources, attachments, and the review log are kept.'))return;
