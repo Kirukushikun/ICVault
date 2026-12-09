@@ -19,7 +19,7 @@ class DatabaseSeeder extends Seeder
             ['email' => 'iversoncraigg@gmail.com'],
             [
                 'name' => 'Iverson Craig',
-                'password' => env('SEED_USER_PASSWORD', 'password'),
+                'password' => config('app.seed_user_password'),
             ],
         );
 

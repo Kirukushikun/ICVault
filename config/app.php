@@ -15,6 +15,10 @@ return [
 
     'name' => env('APP_NAME', 'Laravel'),
 
+    // Initial password for the single seeded user. Read through config because
+    // env() returns null in a seeder once `config:cache` has run.
+    'seed_user_password' => env('SEED_USER_PASSWORD', 'password'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Environment
