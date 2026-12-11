@@ -2,6 +2,7 @@
 
 use App\Tools\Lab\LabTool;
 use App\Tools\Quiz\QuizTool;
+use App\Tools\Stack\StackTool;
 use App\Tools\Visualizer\VisualizerTool;
 
 /*
@@ -57,6 +58,18 @@ return [
         'status' => 'active',
         'enabled' => true,
         'summary' => VisualizerTool::class,
+    ],
+
+    'stack' => [
+        'name' => 'Stack Vault',
+        'tagline' => 'Your tech stack from first plan to server — each stage holding its own Markdown playbooks.',
+        'icon' => 'layers',
+        'accent' => '#14A38B',
+        'route' => 'stack.index',
+        'route_pattern' => 'stack.*',
+        'status' => 'active',
+        'enabled' => true,
+        'summary' => StackTool::class,
     ],
 
     'lab' => [

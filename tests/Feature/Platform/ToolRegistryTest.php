@@ -104,7 +104,7 @@ class ToolRegistryTest extends TestCase
     {
         $registry = app(ToolRegistry::class);
 
-        $this->assertSame(['quiz', 'visualizer', 'lab'], $registry->enabled()->keys()->all());
+        $this->assertSame(['quiz', 'visualizer', 'stack', 'lab'], $registry->enabled()->keys()->all());
         $this->assertSame('quiz.dashboard', $registry->find('quiz')->route);
         $this->assertSame('visualizer.index', $registry->find('visualizer')->route);
         $this->assertSame('lab.index', $registry->find('lab')->route);

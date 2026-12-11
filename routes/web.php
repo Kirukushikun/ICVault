@@ -11,6 +11,9 @@ use App\Tools\Quiz\Livewire\QuestionBrowser;
 use App\Tools\Quiz\Livewire\QuizDashboard;
 use App\Tools\Quiz\Livewire\QuizRunner;
 use App\Tools\Quiz\Livewire\QuizSettings;
+use App\Tools\Stack\Http\Controllers\StackController;
+use App\Tools\Stack\Livewire\StackMap;
+use App\Tools\Stack\Livewire\StackStage;
 use App\Tools\Visualizer\Livewire\GuideIndex;
 use App\Tools\Visualizer\Livewire\GuideViewer;
 use Illuminate\Support\Facades\Auth;
@@ -58,6 +61,18 @@ Route::middleware('auth')->group(function () {
     Route::prefix('visualizer')->name('visualizer.')->group(function () {
         Route::get('/', GuideIndex::class)->name('index');
         Route::get('/{guide}', GuideViewer::class)->name('guide');
+    });
+
+    Route::prefix('stack')->name('stack.')->group(function () {
+        Route::get('/', StackMap::class)->name('index');
+        Route::get('/{layer}', StackStage::class)->whereNumber('layer')->name('show');
+        Route::get('/state', [StackController::class, 'state'])->name('state');
+        Route::post('/layers', [StackController::class, 'storeLayer'])->name('layers.store');
+        Route::patch('/layers/{layer}', [StackController::class, 'updateLayer'])->name('layers.update');
+        Route::delete('/layers/{layer}', [StackController::class, 'destroyLayer'])->name('layers.destroy');
+        Route::post('/layers/{layer}/playbooks', [StackController::class, 'storePlaybook'])->name('playbooks.store');
+        Route::patch('/playbooks/{playbook}', [StackController::class, 'updatePlaybook'])->name('playbooks.update');
+        Route::delete('/playbooks/{playbook}', [StackController::class, 'destroyPlaybook'])->name('playbooks.destroy');
     });
 
     Route::prefix('lab')->name('lab.')->group(function () {
