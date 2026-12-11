@@ -27,7 +27,7 @@ class ProjectViewer extends Component
     {
         $project = $projects->find($this->slug);
 
-        return view($projects->view($this->slug), ['project' => $project])
+        return view($projects->view($this->slug), ['project' => $project, 'slug' => $this->slug])
             ->layoutData([
                 'title' => 'ICVault — '.$project['title'],
                 'crumbLabel' => 'Lab Vault',

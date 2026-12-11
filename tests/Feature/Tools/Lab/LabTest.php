@@ -93,6 +93,55 @@ class LabTest extends TestCase
         }
     }
 
+    // --------------------------------------------------------- framed pages
+
+    /** @return array<int, string> */
+    private function framed(): array
+    {
+        return array_keys(array_filter($this->projects(), fn (array $project) => ($project['frame'] ?? false) === true));
+    }
+
+    public function test_a_framed_project_shows_its_page_in_a_frame_under_the_platform_header(): void
+    {
+        $this->assertNotEmpty($this->framed());
+
+        foreach ($this->framed() as $slug) {
+            $this->get(route('lab.project', $slug))
+                ->assertOk()
+                ->assertSee('<iframe src="'.route('lab.frame', $slug).'"', false)
+                ->assertSee('images/ic-logo.png', false);
+        }
+    }
+
+    public function test_a_framed_projects_own_page_is_served_untouched_and_only_to_ic_vault_itself(): void
+    {
+        foreach ($this->framed() as $slug) {
+            $response = $this->get(route('lab.frame', $slug))->assertOk();
+
+            $this->assertSame(file_get_contents(resource_path("lab/{$slug}/index.html")), $response->streamedContent());
+            $this->assertStringNotContainsString('Livewire', $response->streamedContent());
+            $this->assertStringContainsString('text/html', $response->headers->get('Content-Type'));
+            $this->assertSame('SAMEORIGIN', $response->headers->get('X-Frame-Options'));
+        }
+    }
+
+    public function test_a_framed_page_needs_a_login(): void
+    {
+        auth()->logout();
+
+        foreach ($this->framed() as $slug) {
+            $this->get(route('lab.frame', $slug))->assertRedirect(route('login'));
+        }
+    }
+
+    public function test_only_framed_projects_have_a_frame(): void
+    {
+        // IDP Tracker is a Blade page, and an unknown slug is nothing at all.
+        $this->get(route('lab.frame', 'idp-tracker'))->assertNotFound();
+        $this->get(route('lab.frame', 'does-not-exist'))->assertNotFound();
+        $this->get(route('lab.frame', '..'))->assertNotFound();
+    }
+
     // ------------------------------------------------------------- registry
 
     public function test_every_registered_project_has_a_backing_view(): void
