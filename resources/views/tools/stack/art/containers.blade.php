@@ -1,5 +1,5 @@
 {{-- A server rack with two shipping containers stacked in front, facing left. Pink marks the status lights and the container being placed. --}}
-<svg viewBox="470 32 660 694" fill="var(--art-fill)" stroke="var(--art-line)" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+<svg class="sv-faces-left" viewBox="470 32 660 694" fill="var(--art-fill)" stroke="var(--art-line)" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
   <!-- panel -->
   <path d="M600 60L628 46L1118 180L1090 194Z"/>
   <path d="M1090 194L1118 180L1118 694L1090 708Z"/>

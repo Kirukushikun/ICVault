@@ -3,6 +3,7 @@
 namespace Tests\Feature\Tools\Stack;
 
 use App\Models\User;
+use App\Platform\Support\TechLogo;
 use App\Tools\Stack\Models\StackLayer;
 use App\Tools\Stack\Models\StackPlaybook;
 use App\Tools\Stack\StackTool;
@@ -46,12 +47,30 @@ class StackVaultTest extends TestCase
         $this->assertSame('10 layers · 0 playbooks', app(StackTool::class)->summary());
     }
 
-    public function test_technologies_show_as_separate_badges(): void
+    public function test_technologies_show_as_logos_or_as_names_when_there_is_no_logo(): void
     {
-        StackLayer::where('icon', 'frontend')->firstOrFail()->update(['tech' => 'Blade, Livewire 4 · <b>Alpine</b>,, Blade']);
+        $frontend = StackLayer::where('icon', 'frontend')->firstOrFail();
+        $frontend->update(['tech' => 'Blade, Livewire 4 · <b>Homemade</b>,, Blade, Eloquent']);
 
+        // Blade and Eloquent share Laravel's logo, so the journey shows it once.
         $this->get(route('stack.index'))
-            ->assertSeeInOrder(['<li>Blade</li>', '<li>Livewire 4</li>', '<li>&lt;b&gt;Alpine&lt;/b&gt;</li>'], false);
+            ->assertSeeInOrder(['title="Blade, Eloquent"', 'title="Livewire 4"', '<li>&lt;b&gt;Homemade&lt;/b&gt;</li>'], false);
+
+        $this->get(route('stack.show', $frontend))->assertSeeInOrder(['</svg>Blade</li>', '</svg>Livewire 4</li>', '</svg>Eloquent</li>'], false);
+    }
+
+    public function test_a_technology_finds_its_logo_however_it_is_typed(): void
+    {
+        $expected = [
+            'Alpine.js' => 'alpinedotjs', 'Alpine Linux 3.20' => 'alpinelinux', 'Vite 8' => 'vite', 'Tailwind CSS 4' => 'tailwindcss',
+            'Lucide Icons' => 'lucide', 'GitHub Actions' => 'githubactions', 'HTML5' => 'html5', 'PHP 8.3' => 'php', 'Linux VM' => 'linux',
+            'Go 1.23' => 'go', 'Go live checklist' => null, 'Spatie Backup' => null, '4' => null,
+        ];
+
+        $this->assertSame($expected, array_combine(
+            array_keys($expected),
+            array_map(fn ($name) => TechLogo::find((string) $name)['slug'] ?? null, array_keys($expected)),
+        ));
     }
 
     public function test_a_stage_page_shows_its_playbooks_and_links_to_its_neighbours(): void

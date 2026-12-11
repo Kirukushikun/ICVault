@@ -1,7 +1,7 @@
 {{-- Shared by the journey and the stage page. Scoped to .stack-vault because both share the app shell with the sidebar. --}}
 @verbatim
 <style>
-.stack-vault{--art-line:#fff;--art-fill:#1f1b1f;--line:var(--color-border);--line-2:rgba(255,255,255,.2);--field:rgba(255,255,255,.03);--mute:var(--color-text-muted);
+.stack-vault{--art-line:#fff;--art-fill:#131217;--line:var(--color-border);--line-2:rgba(255,255,255,.2);--field:rgba(255,255,255,.03);--mute:var(--color-text-muted);
   --text:rgba(255,255,255,.8);--pink:#ec5c86;--grad:linear-gradient(90deg,var(--color-red-dim),var(--color-red));
   --mono:var(--font-mono);--disp:var(--font-display);font-size:12.5px}
 .stack-vault *{min-width:0}
@@ -63,14 +63,21 @@ a.sv-art .sv-m-curve{stroke-dasharray:1 1}
 .sv-copy p{margin-top:6px;max-width:340px;font-size:13px;line-height:1.6;text-wrap:balance;color:var(--mute)}
 .sv-stage.is-right p{margin-left:auto}
 .sv-stage.is-center :is(p,.sv-badges){margin-inline:auto}
-.sv-badges{display:flex;flex-wrap:wrap;gap:6px;max-width:340px;margin-top:14px}
+.sv-badges{display:flex;flex-wrap:wrap;align-items:center;gap:8px;max-width:340px;margin-top:14px}
 .sv-badges li{padding:4px 11px;border:1px solid var(--line-2);border-radius:999px;background:var(--field);font-size:11.5px;font-weight:500;line-height:1.4;color:var(--text);overflow-wrap:anywhere}
+.sv-badges .sv-logo{display:grid;place-items:center;width:40px;height:40px;padding:0;border-color:var(--line);border-radius:11px;transition:transform .15s,border-color .15s}
+.sv-badges .sv-logo:hover{transform:translateY(-2px);border-color:var(--line-2)}
+.sv-logo svg{width:24px;height:24px}
+.sv-badges .sv-named{display:flex;align-items:center;gap:7px}
+.sv-named svg{flex:none;width:14px;height:14px}
 .sv-stage.is-right .sv-badges{justify-content:flex-end;margin-left:auto}
 .sv-stage.is-center .sv-badges{justify-content:center}
 .sv-open{display:inline-block;margin-top:14px;font-size:12.5px;font-weight:600;color:var(--pink)}
 .sv-open:hover{text-decoration:underline;text-underline-offset:3px}
 
-/* stage page: the drawing sits on the side it faces away from, as on the journey */
+/* stage page: the drawing is always on the left, facing its text. Flipping would also reverse ticks, code and columns, so .sv-keep turns those back. */
+.sv-head .sv-faces-left{transform:scaleX(-1)}
+.sv-head .sv-faces-left .sv-keep{transform:scaleX(-1);transform-box:fill-box;transform-origin:center}
 .sv-back{display:inline-block;margin-bottom:22px;font-size:12px;font-weight:600;color:var(--mute)}
 .sv-back:hover{color:#fff}
 .sv-head{display:flex;align-items:center;gap:36px;margin-bottom:34px}
@@ -78,7 +85,6 @@ a.sv-art .sv-m-curve{stroke-dasharray:1 1}
 .sv-head .sv-copy{flex:1}
 .sv-head .sv-copy h1{font-size:28px}
 .sv-head :is(p,.sv-badges){max-width:520px}
-.sv-head.is-right .sv-art{order:2}
 .sv-head .sv-btn{margin-top:16px}
 
 /* playbooks: files on the left, the open one on the right */
@@ -105,7 +111,7 @@ a.sv-art .sv-m-curve{stroke-dasharray:1 1}
 .over .sv-doc{border-color:var(--color-red)}
 .sv-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 14px 12px 20px;border-bottom:1px solid var(--line)}
 .sv-bar>span{margin-right:auto;font-weight:600;overflow-wrap:anywhere}
-.sv-bar>span small{font-size:11px;font-weight:400;color:var(--mute);margin-left:8px}
+.sv-bar>span small{display:block;margin-top:2px;font-size:11px;font-weight:400;color:var(--mute)}
 .sv-seg{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
 .sv-seg button{padding:6px 12px;font-size:11.5px;font-weight:600;color:var(--mute)}
 .sv-seg button[aria-pressed=true]{background:rgba(255,255,255,.07);color:#fff}

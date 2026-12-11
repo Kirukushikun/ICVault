@@ -1,5 +1,5 @@
 {{-- Outlined isometric canvas with a brush jar in front of its lower corner, facing left. Mirrors the window and card in frontend. Outer shapes are stroked at 9, inner details at 6.5. Pink marks the paint and the curve point being edited. --}}
-<svg viewBox="470 32 660 694" fill="var(--art-fill)" stroke="var(--art-line)" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+<svg class="sv-faces-left" viewBox="470 32 660 694" fill="var(--art-fill)" stroke="var(--art-line)" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
   <!-- canvas -->
   <path d="M600 60L628 46L1118 180L1090 194Z"/>
   <path d="M1090 194L1118 180L1118 694L1090 708Z"/>

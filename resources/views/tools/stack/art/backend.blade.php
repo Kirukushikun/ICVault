@@ -1,16 +1,18 @@
 {{-- A code file with a gear turning in front, facing left. Pink marks the running line and the gear hub. --}}
-<svg viewBox="470 32 660 694" fill="var(--art-fill)" stroke="var(--art-line)" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+<svg class="sv-faces-left" viewBox="470 32 660 694" fill="var(--art-fill)" stroke="var(--art-line)" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
   <!-- panel -->
   <path d="M600 60L628 46L1118 180L1090 194Z"/>
   <path d="M1090 194L1118 180L1118 694L1090 708Z"/>
   <path d="M600 60L1090 194L1090 708L600 574Z"/>
   <g stroke-width="6.5" transform="matrix(1 .273 0 1 600 60)">
+    <g class="sv-keep">
     <path d="M0 78H490" fill="none"/>
     <path d="M62 22L42 40 62 58M108 22L128 40 108 58M94 16L76 64" fill="none"/>
     <g stroke-width="13" fill="none">
       <path d="M50 130H200M234 130H320M96 180H290M324 180H420"/>
       <path class="sv-m-curve" pathLength="1" d="M140 230H400" stroke="var(--pink)"/>
       <path d="M140 280H250M284 280H350M140 330H380M140 380H300M140 430H220M254 430H400"/>
+    </g>
     </g>
   </g>
   <!-- gear -->

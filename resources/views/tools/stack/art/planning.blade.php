@@ -1,10 +1,11 @@
 {{-- A planning board with a light bulb in front, facing left. Pink marks the idea and the card it puts on the board. --}}
-<svg viewBox="470 32 660 694" fill="var(--art-fill)" stroke="var(--art-line)" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+<svg class="sv-faces-left" viewBox="470 32 660 694" fill="var(--art-fill)" stroke="var(--art-line)" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
   <!-- panel -->
   <path d="M600 60L628 46L1118 180L1090 194Z"/>
   <path d="M1090 194L1118 180L1118 694L1090 708Z"/>
   <path d="M600 60L1090 194L1090 708L600 574Z"/>
   <g stroke-width="6.5" transform="matrix(1 .273 0 1 600 60)">
+    <g class="sv-keep">
     <path d="M46 56H116M190 56H270M334 56H394" stroke-width="13" fill="none"/>
     <path d="M172 40V474M318 40V474" fill="none"/>
     <!-- cards, and the slot the pink one leaves -->
@@ -14,6 +15,7 @@
     <g class="sv-m-task">
       <rect x="334" y="208" width="114" height="86" fill="var(--pink)"/>
       <path d="M354 238H426M354 264H398" fill="none"/>
+    </g>
     </g>
   </g>
   <!-- light bulb -->

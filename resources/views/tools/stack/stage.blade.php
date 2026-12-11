@@ -12,13 +12,13 @@
 
 <a href="{{ route('stack.index') }}" wire:navigate class="sv-back">← Back to the stack</a>
 
-<header class="sv-head {{ $number % 2 ? 'is-left' : 'is-right' }}">
+<header class="sv-head">
   <div class="sv-art">@include('tools.stack.art.'.$layer->icon)</div>
   <div class="sv-copy">
     <div class="sv-no">{{ sprintf('%02d', $number) }}</div>
     <h1>{{ $layer->name }}</h1>
     <p>{{ $layer->about() }}</p>
-    @include('tools.stack.badges', ['badges' => $layer->technologies()])
+    @include('tools.stack.badges', ['badges' => $layer->technologies(), 'named' => true])
     <button type="button" class="sv-btn" id="svTech">Edit technologies</button>
   </div>
 </header>
@@ -48,7 +48,7 @@
 <dialog class="sv-dialog" id="svDialog" aria-labelledby="svDialogTitle">
   <form>
     <h2 id="svDialogTitle">{{ $layer->name }} technologies</h2>
-    <label><span class="sv-label">Technologies</span><input class="sv-in" name="tech" maxlength="120" placeholder="Blade, Livewire 4, Alpine" value="{{ $layer->tech }}"><span class="sv-hint">Separate with commas. Each one becomes a badge.</span></label>
+    <label><span class="sv-label">Technologies</span><input class="sv-in" name="tech" maxlength="120" placeholder="Blade, Livewire 4, Alpine" value="{{ $layer->tech }}"><span class="sv-hint">Separate with commas. Well-known ones get their logo.</span></label>
     <div class="sv-err" role="alert"></div>
     <div class="sv-acts"><button type="button" class="sv-btn">Cancel</button><button type="submit" class="sv-btn primary">Save</button></div>
   </form>
@@ -72,7 +72,6 @@ async function api(method,path,body){
 }
 const toast=message=>window.dispatchEvent(new CustomEvent('toast',{detail:{message}}));
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const lines=f=>f.content?f.content.split('\n').length:0;
 const day={month:'short',day:'numeric',year:'numeric'};
 const updated=(f,time)=>'Updated '+new Date(f.updated).toLocaleString('en-US',time?{...day,hour:'numeric',minute:'2-digit'}:day);
 
@@ -88,7 +87,7 @@ const mayLeave=()=>!dirty()||confirm('Discard your unsaved changes?');
 // The newline after <textarea> and <pre> is the one HTML swallows.
 const editor=f=>`<div class="card sv-doc"><div class="sv-bar"><span>${f?'Edit playbook':'New playbook'}</span><button type="button" class="sv-btn" data-act="cancel">Cancel</button><button type="button" class="sv-btn primary" data-act="save">Save</button></div>
   <div class="sv-edit"><label class="sv-label" for="svName">File name</label><input class="sv-in" id="svName" maxlength="120" placeholder="file-name.md" value="${esc(f?.filename??'')}"><label class="sv-label" for="svText">Content</label><textarea class="sv-in" id="svText" spellcheck="false" placeholder="Write in Markdown…">\n${esc(f?.content??'')}</textarea></div></div>`;
-const reader=f=>`<div class="card sv-doc"><div class="sv-bar"><span>${esc(f.filename)}<small>${lines(f)} line${lines(f)===1?'':'s'} · ${updated(f,true)}</small></span><div class="sv-seg"><button type="button" data-mode="preview" aria-pressed="${mode==='preview'}">Preview</button><button type="button" data-mode="raw" aria-pressed="${mode==='raw'}">Raw</button></div><button type="button" class="sv-btn" data-act="copy">Copy</button><button type="button" class="sv-btn" data-act="edit">Edit</button><button type="button" class="sv-btn danger" data-act="delete">Delete</button></div>
+const reader=f=>`<div class="card sv-doc"><div class="sv-bar"><span>${esc(f.filename)}<small>${updated(f,true)}</small></span><div class="sv-seg"><button type="button" data-mode="preview" aria-pressed="${mode==='preview'}">Preview</button><button type="button" data-mode="raw" aria-pressed="${mode==='raw'}">Raw</button></div><button type="button" class="sv-btn" data-act="copy">Copy</button><button type="button" class="sv-btn" data-act="edit">Edit</button><button type="button" class="sv-btn danger" data-act="delete">Delete</button></div>
   ${!f.content.trim()?'<div class="sv-none">This file is empty.</div>':mode==='raw'?`<pre class="sv-raw">\n${esc(f.content)}</pre>`:`<div class="sv-md">${f.html}</div>`}</div>`;
 const empty='<label class="sv-up sv-drop"><b>No playbooks yet</b><span>Drop .md files here, click to browse, or use “+ New” to write one.</span><input type="file" accept=".md,.markdown,text/markdown" multiple></label>';
 
