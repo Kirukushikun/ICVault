@@ -2,7 +2,7 @@
     $initials = str(auth()->user()->name)->explode(' ')->take(2)->map(fn ($p) => str($p)->substr(0, 1))->implode('');
 @endphp
 
-<div x-data="{ passVisible: false }">
+<div x-data="{ passVisible: false }" x-effect="if (! $wire.editing) passVisible = false">
     <div class="mb-7">
         <div class="text-[10px] font-semibold tracking-[0.25em] uppercase text-red mb-1.5">Configuration</div>
         <div class="font-display text-[28px] font-bold tracking-wide">Settings</div>
@@ -49,7 +49,15 @@
                     <input :type="passVisible ? 'text' : 'password'" wire:model="password" @disabled(! $editing)
                            placeholder="{{ $editing ? 'Leave blank to keep current' : '••••••••••' }}"
                            class="w-full bg-transparent border-b py-1 text-[13px] tracking-[0.2em] focus:outline-none {{ $editing ? 'border-white/12 focus:border-red' : 'border-transparent opacity-50' }}" />
-                    <button type="button" @click="passVisible = !passVisible" class="absolute right-0 top-1/2 -translate-y-1/2 text-text-muted hover:text-white text-[13px]">👁</button>
+                    {{-- Only while editing: the saved password is stored hashed, so there is nothing to reveal otherwise. --}}
+                    @if ($editing)
+                        <button type="button" @click="passVisible = ! passVisible" :aria-pressed="passVisible"
+                                :aria-label="passVisible ? 'Hide password' : 'Show password'"
+                                class="absolute right-0 top-1/2 -translate-y-1/2 text-text-muted hover:text-white">
+                            <x-lucide-eye x-show="! passVisible" class="w-4 h-4" aria-hidden="true" />
+                            <x-lucide-eye-off x-show="passVisible" x-cloak class="w-4 h-4" aria-hidden="true" />
+                        </button>
+                    @endif
                 </div>
             </div>
             @error('password') <div class="text-[11px] text-[#ec5c86] mt-1 ml-[106px]">{{ $message }}</div> @enderror
