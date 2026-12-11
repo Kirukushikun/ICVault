@@ -15,9 +15,9 @@
 @verbatim
 <style>
 :root{
-  --inset:#161617;
-  --bg:#1A1A1D;             /* platform page colour */
-  --panel:#222226;          /* raised */
+  --inset:var(--color-bg-secondary);
+  --bg:var(--color-bg);             /* platform page colour */
+  --panel:var(--color-card-bg);          /* raised */
   --panel-lift:#27272C;
   --panel-2:#1c1c20;
   --line:rgba(255,255,255,.08);

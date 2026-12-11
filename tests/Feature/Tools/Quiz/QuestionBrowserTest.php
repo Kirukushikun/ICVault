@@ -2,10 +2,10 @@
 
 namespace Tests\Feature\Tools\Quiz;
 
+use App\Models\User;
 use App\Tools\Quiz\Livewire\QuestionBrowser;
 use App\Tools\Quiz\Models\Category;
 use App\Tools\Quiz\Models\Question;
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -63,6 +63,53 @@ class QuestionBrowserTest extends TestCase
         Livewire::test(QuestionBrowser::class)
             ->set('categoryId', (string) $matching->id)
             ->assertViewHas('questions', fn ($questions) => $questions->count() === 1);
+    }
+
+    public function test_the_shelf_has_a_book_per_category_and_opening_one_shows_its_questions(): void
+    {
+        $laravel = Category::factory()->create(['name' => 'Laravel']);
+        Category::factory()->create(['name' => 'Empty one']);
+        $question = Question::factory()->fillBlank('the answer')->for($laravel)->create(['prompt' => 'What is a facade?']);
+
+        Livewire::test(QuestionBrowser::class)
+            ->assertSee('Laravel')
+            ->assertSee('Empty one')
+            ->assertDontSee('What is a facade?')
+            ->set('categoryId', (string) $laravel->id)
+            ->assertSee('What is a facade?')
+            ->assertSee('the answer')
+            ->assertViewHas('current', fn ($current) => $current->is($question))
+            ->call('closeBook')
+            ->assertDontSee('What is a facade?');
+    }
+
+    public function test_searching_the_shelf_counts_matches_in_every_book(): void
+    {
+        $git = Category::factory()->create(['name' => 'Git']);
+        $sql = Category::factory()->create(['name' => 'SQL']);
+        Question::factory()->fillBlank('a')->for($git)->create(['prompt' => 'Explain git rebase']);
+        Question::factory()->fillBlank('b')->for($sql)->create(['prompt' => 'Explain a join']);
+
+        Livewire::test(QuestionBrowser::class)
+            ->set('search', 'rebase')
+            ->assertViewHas('categories', fn ($books) => $books->pluck('matches_count', 'name')->all() === ['Git' => 1, 'SQL' => 0])
+            ->assertSee('Explain git rebase')
+            ->assertDontSee('Explain a join');
+    }
+
+    public function test_question_text_keeps_code_marks_but_no_other_html(): void
+    {
+        $question = Question::factory()->fillBlank('a')->create(['prompt' => '<code>x-slot</code> <img src=x onerror=alert(1)> <strong>']);
+
+        Livewire::test(QuestionBrowser::class)
+            ->set('categoryId', (string) $question->category_id)
+            ->assertSeeHtml('<code>x-slot</code> &lt;img src=x onerror=alert(1)&gt; &lt;strong&gt;')
+            ->assertDontSeeHtml('<img src=x');
+    }
+
+    public function test_a_deleted_book_in_the_address_falls_back_to_the_shelf(): void
+    {
+        Livewire::withQueryParams(['book' => '999'])->test(QuestionBrowser::class)->assertSet('categoryId', 'all');
     }
 
     public function test_it_updates_a_question(): void

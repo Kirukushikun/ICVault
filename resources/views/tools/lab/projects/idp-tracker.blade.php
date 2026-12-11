@@ -32,7 +32,7 @@
   @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&family=League+Gothic&family=League+Spartan:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
 
   .lab-project{
-    --bg:#161617; --panel:#222226; --panel2:#2a2a2f; --line:rgba(255,255,255,0.1);
+    --bg:var(--color-bg-secondary); --panel:var(--color-card-bg); --panel2:#1f1f26; --line:rgba(255,255,255,0.1);
     --ink:#ffffff; --muted:rgba(255,255,255,0.52); --accent:#C3073F; --accent2:#6F2232;
     --exp:#f59e0b; --soc:#4ADE80; --form:#38bdf8;
     --done:#4ADE80; --prog:#C3073F; --kick:rgba(255,255,255,0.4); --hold:#ef4444;

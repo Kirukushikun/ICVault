@@ -13,9 +13,9 @@
 <style>
 :root{
   --panel-lift:#27272C;
-  --inset:#161617;
-  --bg:#1A1A1D;             /* deep navy-black */
-  --panel:#222226;         /* raised surface */
+  --inset:var(--color-bg-secondary);
+  --bg:var(--color-bg);             /* deep navy-black */
+  --panel:var(--color-card-bg);         /* raised surface */
   --panel-2:#1c1c20;
   --line:rgba(255,255,255,.08);          /* borders */
   --line-soft:rgba(255,255,255,.05);

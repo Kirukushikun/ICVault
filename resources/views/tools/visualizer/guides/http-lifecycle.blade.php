@@ -12,10 +12,10 @@
 @verbatim
 <style>
 :root{
-  --inset:#161617;
+  --inset:var(--color-bg-secondary);
   --panel-lift:#27272C;
-  --bg:#1A1A1D;             /* platform page colour */
-  --panel:#222226;          /* raised */
+  --bg:var(--color-bg);             /* platform page colour */
+  --panel:var(--color-card-bg);          /* raised */
   --panel-2:#1c1c20;
   --line:rgba(255,255,255,.08);           /* borders */
   --line-soft:rgba(255,255,255,.05);

@@ -6,6 +6,7 @@ use App\Tools\Quiz\Enums\Difficulty;
 use App\Tools\Quiz\Models\Category;
 use App\Tools\Quiz\Models\Question;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 
 #[Layout('layouts.app', ['title' => 'ICVault — Library'])]
@@ -15,7 +16,15 @@ class QuestionBrowser extends Component
 
     public string $difficulty = 'all';
 
+    /** The open book. "all" is the shelf, unless $everything is set. */
+    #[Url(as: 'book', except: 'all', history: true)]
     public string $categoryId = 'all';
+
+    /** Reading every book at once. */
+    public bool $everything = false;
+
+    /** The question on the right-hand page; the first one when unset or filtered out. */
+    public ?int $questionId = null;
 
     public ?int $editingId = null;
 
@@ -39,9 +48,29 @@ class QuestionBrowser extends Component
      */
     public ?int $editAnswerIndex = null;
 
+    /** Opening a book starts it clean, whether by a click or the browser's Back. */
+    public function updatedCategoryId(): void
+    {
+        $this->cancelEdit();
+        $this->reset(['search', 'difficulty', 'everything', 'questionId']);
+    }
+
+    public function closeBook(): void
+    {
+        $this->reset('categoryId');
+        $this->updatedCategoryId();
+    }
+
+    public function read(int $id): void
+    {
+        $this->cancelEdit();
+        $this->questionId = $id;
+    }
+
     public function editQuestion(int $id): void
     {
         $question = Question::findOrFail($id);
+        $this->questionId = $id;
         $options = $question->options_json ?: [];
         $answerIndex = array_search($question->answer, $options, true);
 
@@ -150,8 +179,20 @@ class QuestionBrowser extends Component
 
     public function render()
     {
+        $searched = fn ($query) => $query->when($this->search !== '', fn ($query) => $query->where('prompt', 'like', '%'.$this->search.'%'));
+
+        $categories = Category::query()
+            ->withCount(['questions', 'questions as matches_count' => $searched])
+            ->orderBy('name')
+            ->get();
+
+        // A bookmarked book may have been deleted since.
+        if (! $categories->contains('id', $this->categoryId)) {
+            $this->categoryId = 'all';
+        }
+
         $base = Question::query()
-            ->when($this->search !== '', fn ($query) => $query->where('prompt', 'like', '%'.$this->search.'%'))
+            ->tap($searched)
             ->when($this->categoryId !== 'all', fn ($query) => $query->where('category_id', $this->categoryId));
 
         $counts = (clone $base)
@@ -167,7 +208,9 @@ class QuestionBrowser extends Component
 
         return view('tools.quiz.library', [
             'questions' => $questions,
-            'categories' => Category::orderBy('name')->get(),
+            'current' => $questions->firstWhere('id', $this->questionId) ?? $questions->first(),
+            'categories' => $categories,
+            'book' => $categories->firstWhere('id', $this->categoryId),
             'difficulties' => Difficulty::cases(),
             'tabCounts' => [
                 'all' => $counts->sum(),

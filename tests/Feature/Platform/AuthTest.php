@@ -14,7 +14,7 @@ class AuthTest extends TestCase
 
     public function test_guest_is_redirected_to_login_from_every_protected_route(): void
     {
-        foreach (['/', '/settings', '/quiz', '/quiz/session', '/quiz/import', '/quiz/library', '/quiz/settings', '/visualizer'] as $uri) {
+        foreach (['/', '/settings', '/quiz', '/quiz/session', '/quiz/import', '/quiz/library', '/quiz/settings', '/visualizer', '/stack'] as $uri) {
             $this->get($uri)->assertRedirect(route('login'));
         }
     }
@@ -84,7 +84,7 @@ class AuthTest extends TestCase
     {
         $user = User::factory()->create();
 
-        foreach (['/', '/settings', '/quiz', '/quiz/session', '/quiz/import', '/quiz/library', '/quiz/settings', '/visualizer'] as $uri) {
+        foreach (['/', '/settings', '/quiz', '/quiz/session', '/quiz/import', '/quiz/library', '/quiz/settings', '/visualizer', '/stack'] as $uri) {
             $this->actingAs($user)->get($uri)->assertOk();
         }
     }

@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stack map</title>
+<meta name="claude:search" content="A developer's personal tech stack drawn as a depth chart: small isometric 3D tiles step down from the client surface through server, delivery and infrastructure zones, each with an object for its layer. Selecting a tile opens its markdown playbooks in a reader with tabs, raw and preview modes, copy, search and previous or next stage. Dark, like a code editor beside a dive or sonar chart.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE a crafted dev tool: quiet, exact, one bright signal colour
+   IDEA a dive / depth chart: the stack read from surface to metal, each layer a stepping stone
+   PICTURE descending isometric tiles over depth-tinted zone bands with a ruler on the edge
+   COLOUR fixed night palette: ink #0a0f1c, panels #111829, lines #222c45, signal lime #c8f25a
+   TYPE Space Grotesk for names, Inter for text, JetBrains Mono for paths and code
+   LAYOUT chart column left, reader right; under 820px the chart becomes a swipeable row above the reader */
+:root{color-scheme:dark;--bg:#0a0f1c;--panel:#111829;--soft:#172036;--line:#222c45;--ink:#e7ebf5;--mute:#8c96ae;--sig:#c8f25a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:15px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.08;letter-spacing:-.02em;margin:0}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--sig);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 28px;padding:14px max(2.5vw,16px);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.brand h1{font-size:26px;font-weight:700}
+.brand p{margin:0;color:var(--mute);font-size:14px}
+.meta{display:flex;gap:18px;color:var(--mute);font-size:13px;flex-wrap:wrap}
+.meta b{color:var(--ink);font:500 13px "JetBrains Mono",monospace}
+.search{margin-left:auto;display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--panel);min-height:40px;width:min(300px,100%)}
+.search input{border:0;background:none;outline:none;font-size:16px;width:100%;padding:8px 0}
+.search:focus-within{border-color:var(--sig)}
+.search kbd{font:12px "JetBrains Mono",monospace;color:var(--mute);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+</style>
+<header class="top">
+  <div class="brand"><h1>Stack map</h1><p>My playbooks, surface to metal</p></div>
+  <div class="meta"><span>layers <b id="mL">0</b></span><span>playbooks <b id="mP">0</b></span><span>lines <b id="mN">0</b></span></div>
+  <label class="search"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M11 11l3.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><input id="q" type="search" placeholder="Search playbooks" aria-label="Search playbooks"><kbd>/</kbd></label>
+</header>
+
+<style>
+.app{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);min-height:calc(100% - 69px)}
+.chart{position:relative;background:linear-gradient(#13203a,#0c1426 45%,#070b15);border-right:1px solid var(--line)}
+.board{position:relative}
+.board svg.lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.zl{position:absolute;font:500 12px "JetBrains Mono",monospace;color:#7d8aa6;white-space:nowrap}
+.node{position:absolute;transform:translate(-50%,-62%);padding:0;border:0;background:none;cursor:pointer;line-height:0;transition:transform .2s}
+.node:hover{transform:translate(-50%,-67%)}
+.node:focus-visible{border-radius:14px}
+.dim{opacity:.28}
+.lab{position:absolute;transform:translateY(-50%);width:max-content;max-width:170px;cursor:pointer;line-height:1.25}
+.lab.l{transform:translate(-100%,-50%);text-align:right}
+.lab.b{transform:translateX(-50%);text-align:center;max-width:140px}
+.lab strong{display:block;font:700 16px "Space Grotesk",sans-serif;color:#fff}
+.lab span{display:block;margin-top:3px;font:12px "JetBrains Mono",monospace;color:#8c96ae;white-space:nowrap}
+.lab.on strong{color:var(--sig)}
+.lab .pips{display:flex;gap:3px;margin-top:6px}
+.lab.b .pips{justify-content:center}
+.lab.l .pips{justify-content:flex-end}
+.lab.dim,.node.dim{opacity:.28}
+.pips i{width:6px;height:6px;border-radius:2px;background:var(--c)}
+@media(max-width:600px){.big svg{width:76px;height:70px}.search{margin-left:0;width:100%}}
+@media(max-width:820px){.app{grid-template-columns:1fr}.chart{border-right:0;border-bottom:1px solid var(--line);overflow-x:auto;scroll-snap-type:x proximity}.node{scroll-snap-align:center}}
+</style>
+<main class="app">
+  <nav class="chart" id="chart" aria-label="Stack layers"><div class="board" id="board"><svg class="lines" id="lines"></svg></div></nav>
+
+<style>
+.reader{padding:26px max(3vw,16px) 48px;max-width:1000px;width:100%}
+.crumb{font:13px "JetBrains Mono",monospace;color:var(--mute);overflow-wrap:anywhere}
+.crumb b{color:var(--ink);font-weight:500}
+.head{display:flex;align-items:center;gap:18px;margin-top:14px;flex-wrap:wrap}
+.big{flex:none;line-height:0;border-radius:16px;background:radial-gradient(circle at 50% 70%,#1b2a4a,#0e1526 70%);border:1px solid var(--line);padding:4px 6px}
+.ht{flex:1 1 240px}
+.ht h2{font-size:clamp(30px,3.6vw,44px)}
+.ht p{margin:6px 0 0;color:var(--mute)}
+.side{display:grid;gap:8px;justify-items:end;text-align:right}
+.status{font:500 12px "JetBrains Mono",monospace;padding:4px 10px;border-radius:999px;border:1px solid var(--line);white-space:nowrap}
+.status.ok{color:#7ee2a0;border-color:#2b5a40}.status.up{color:#f3c86b;border-color:#5c4a22}.status.todo{color:var(--mute)}
+.depth{font:12px "JetBrains Mono",monospace;color:var(--mute);white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0 0}
+.chip{font:12px "JetBrains Mono",monospace;padding:3px 9px;border-radius:6px;background:var(--soft);border:1px solid var(--line);color:#c3cbe0}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-top:22px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.tab{display:flex;align-items:center;gap:8px;min-height:38px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font:13px "JetBrains Mono",monospace;color:#c3cbe0}
+.tab small{color:var(--mute)}
+.tab[aria-selected=true]{border-color:var(--c);color:#fff;background:color-mix(in srgb,var(--c) 18%,var(--panel))}
+.add{position:relative;display:flex;align-items:center;min-height:38px;padding:6px 12px;border-radius:8px;border:1px dashed #36425f;color:var(--mute);font-size:13px;cursor:pointer}
+.add input{position:absolute;opacity:0;width:1px;height:1px}
+.add:focus-within{outline:2px solid var(--sig)}
+</style>
+  <section class="reader" id="reader" aria-live="polite"></section>
+</main>
+
+<style>
+.doc{margin-top:16px;border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
+.dbar{display:flex;align-items:center;gap:8px;padding:8px 10px 8px 14px;border-bottom:1px solid var(--line);font:13px "JetBrains Mono",monospace;color:var(--mute)}
+.dbar span{margin-right:auto;overflow-wrap:anywhere}
+.seg{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.seg button,.cp{border:0;background:none;padding:5px 11px;min-height:32px;cursor:pointer;font-size:13px;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--soft);color:#fff}
+.cp{border:1px solid var(--line);border-radius:7px;color:#fff}
+.md{padding:4px 22px 22px;max-width:76ch}
+.md h1{font-size:24px;margin:18px 0 8px}
+.md h2{font-size:18px;margin:20px 0 6px;color:#fff}
+.md h3{font-size:16px;margin:14px 0 4px}
+.md p,.md ul{margin:8px 0;color:#cfd6e6}
+.md li::marker{color:var(--c)}
+.md b{color:#fff}
+.md code{font:13px "JetBrains Mono",monospace;background:var(--soft);padding:1px 6px;border-radius:5px;color:#e9eefc;overflow-wrap:anywhere}
+.md pre{overflow-x:auto;background:#0a0f1c;border:1px solid var(--line);border-left:3px solid var(--c);border-radius:8px;padding:12px 14px}
+.md pre code{background:none;padding:0;overflow-wrap:normal}
+.raw{margin:0;padding:16px 22px;overflow-x:auto;font:13px/1.6 "JetBrains Mono",monospace;color:#cfd6e6;white-space:pre}
+.none{margin-top:16px;padding:28px;border:1px dashed #36425f;border-radius:12px;color:var(--mute)}
+.steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:20px}
+.step{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:none;cursor:pointer;text-align:left}
+.step.nx{text-align:right;grid-column:2}
+.step small{font:12px "JetBrains Mono",monospace;color:var(--mute)}
+.step strong{font:700 16px "Space Grotesk",sans-serif}
+.step:hover{border-color:#3b4868}
+.note{color:var(--mute);font-size:13px;margin-top:22px}
+</style>
+
+<script>
+{
+const sh=(h,f)=>{const n=parseInt(h.slice(1),16),t=f<0?0:255,a=Math.abs(f);const m=v=>Math.round(v+(t-v)*a);return `rgb(${m(n>>16)},${m(n>>8&255)},${m(n&255)})`};
+const OX=65,OY=72;
+const P=(x,y,z)=>[OX+(x-y)*.866,OY+(x+y)*.5-z];
+const pt=(x,y,z)=>P(x,y,z).map(v=>v.toFixed(1)).join(",");
+const poly=(ps,f,x="")=>`<polygon points="${ps.map(q=>pt(...q)).join(" ")}" fill="${f}" ${x}/>`;
+const cube=(x,y,z,a,b,h,c)=>poly([[x,y,z+h],[x+a,y,z+h],[x+a,y+b,z+h],[x,y+b,z+h]],sh(c,.22))+poly([[x,y+b,z],[x+a,y+b,z],[x+a,y+b,z+h],[x,y+b,z+h]],sh(c,-.05))+poly([[x+a,y,z],[x+a,y+b,z],[x+a,y+b,z+h],[x+a,y,z+h]],sh(c,-.32));
+const ridges=(x,y,z,a,h,c)=>{let o="";for(let i=5;i<a;i+=5)o+=`<line x1="${P(x+i,y,z+1)[0]}" y1="${P(x+i,y,z+1)[1]}" x2="${P(x+i,y,z+h-1)[0]}" y2="${P(x+i,y,z+h-1)[1]}" stroke="${sh(c,-.3)}" stroke-width="1"/>`;return o};
+const shadow=(r=18)=>`<ellipse cx="${OX}" cy="${OY-10+3}" rx="${r}" ry="${r*.5}" fill="rgba(0,0,0,.28)"/>`;
+const ball=(x,y,z,r,c)=>{const[X,Y]=P(x,y,z);return `<circle cx="${X}" cy="${Y}" r="${r}" fill="${sh(c,-.3)}"/><circle cx="${X-1.2}" cy="${Y-1.2}" r="${r-1.8}" fill="${c}"/><circle cx="${X-r*.35}" cy="${Y-r*.4}" r="${r*.28}" fill="#fff" opacity=".7"/>`};
+const OBJ={
+ fe:c=>shadow(20)+cube(-6,-6,10,12,12,3,"#8b97ab")+cube(-20,-3,13,40,4,30,"#e8edf5")+poly([[-20,1.1,38],[20,1.1,38],[20,1.1,43],[-20,1.1,43]],c)+poly([[-15,1.1,31],[6,1.1,31],[6,1.1,33.5],[-15,1.1,33.5]],sh(c,.35))+poly([[-12,1.1,25],[13,1.1,25],[13,1.1,27.5],[-12,1.1,27.5]],"#a9b6c9")+poly([[-15,1.1,19],[1,1.1,19],[1,1.1,21.5],[-15,1.1,21.5]],sh(c,.35)),
+ st:c=>shadow(22)+cube(-24,-16,10,30,26,5,"#e5487f")+cube(-16,-9,15,30,26,5,"#e07a2f")+cube(-8,-2,20,30,26,5,"#f2c94c")+cube(16,-20,10,4,4,26,"#8a5a34")+cube(14.5,-21.5,34,7,7,9,"#d9dee7")+cube(15,-21,43,6,6,5,c),
+ sm:c=>{const A=[-16,-10,24],B=[14,-16,32],C=[6,14,18];const L=(u,v)=>{const[a1,b1]=P(...u),[a2,b2]=P(...v);return `<line x1="${a1}" y1="${b1}" x2="${a2}" y2="${b2}" stroke="${sh(c,.45)}" stroke-width="3" stroke-linecap="round"/>`};return shadow(22)+L(A,B)+L(B,C)+L(A,C)+ball(...B,8,sh(c,.15))+ball(...A,8,c)+ball(...C,9,sh(c,-.1))},
+ be:c=>{let o=shadow(20)+cube(-13,-16,10,26,32,38,"#3a4456");for(const z of [17,28,39]){o+=poly([[13.1,-12,z],[13.1,12,z],[13.1,12,z+5],[13.1,-12,z+5]],"#262d3b")+poly([[13.1,-12,z+1.5],[13.1,-9,z+1.5],[13.1,-9,z+3.5],[13.1,-12,z+3.5]],c)}return o},
+ db:c=>{let o=shadow(22);for(let k=0;k<3;k++){const zb=10+k*11.5,zt=zb+9,Yb=OY-zb,Yt=OY-zt;o+=`<ellipse cx="${OX}" cy="${Yb}" rx="20" ry="10" fill="${sh(c,-.35)}"/><rect x="${OX-20}" y="${Yt}" width="40" height="${Yb-Yt}" fill="${sh(c,-.12)}"/><rect x="${OX+4}" y="${Yt}" width="16" height="${Yb-Yt}" fill="${sh(c,-.35)}"/><ellipse cx="${OX}" cy="${Yt}" rx="20" ry="10" fill="${sh(c,.3)}"/>`}return o},
+ te:c=>{const b=OY-10;return shadow(18)+`<path d="M${OX-5} ${b-40}V${b-26}L${OX-17} ${b-5}Q${OX} ${b+3} ${OX+17} ${b-5}L${OX+5} ${b-26}V${b-40}Z" fill="#e8f0fb" stroke="#9fb3cc" stroke-width="1.5"/><path d="M${OX-11.5} ${b-15}Q${OX} ${b-12} ${OX+11.5} ${b-15}L${OX+17} ${b-5}Q${OX} ${b+3} ${OX-17} ${b-5}Z" fill="${c}"/><rect x="${OX-7}" y="${b-45}" width="14" height="6" rx="1.5" fill="#8b97ab"/><circle cx="${OX-3}" cy="${b-20}" r="2" fill="${sh(c,.5)}"/><circle cx="${OX+3}" cy="${b-26}" r="1.4" fill="${sh(c,.5)}"/><path d="M${OX-9} ${b-8}h5" stroke="#fff" stroke-width="2" opacity=".6" stroke-linecap="round"/>`},
+ ci:c=>{const cx=OX,cy=OY-36,r=16;const arc=(col,dx)=>`<circle cx="${cx+dx}" cy="${cy+dx}" r="${r}" fill="none" stroke="${col}" stroke-width="7" stroke-dasharray="40 10.3"/>`;const head=(a,col,dx)=>{const bx=cx+dx+r*Math.cos(a),by=cy+dx+r*Math.sin(a),tx=-Math.sin(a),ty=Math.cos(a),nx=Math.cos(a),ny=Math.sin(a);return `<polygon points="${bx+tx*8},${by+ty*8} ${bx+nx*7},${by+ny*7} ${bx-nx*7},${by-ny*7}" fill="${col}"/>`};return shadow(16)+cube(-8,-8,10,16,16,5,"#8b97ab")+arc(sh(c,-.4),2)+head(2.5,sh(c,-.4),2)+head(5.63,sh(c,-.4),2)+arc(c,0)+head(2.5,c,0)+head(5.63,c,0)},
+ vm:c=>shadow(24)+cube(-24,-22,10,40,15,13,"#e07a2f")+ridges(-24,-7,10,40,13,"#e07a2f")+cube(-24,-4,10,40,15,13,c)+ridges(-24,11,10,40,13,c)+cube(-16,-13,23,36,15,13,"#3b6cf6")+ridges(-16,2,23,36,13,"#3b6cf6"),
+ ob:c=>shadow(18)+cube(-3,-3,10,6,6,5,"#8b97ab")+cube(-20,-3,15,40,4,26,"#3a4456")+poly([[-17,1.1,18],[17,1.1,18],[17,1.1,38],[-17,1.1,38]],"#0f1626")+`<polyline points="${[[-15,27],[-6,27],[-3,35],[1,21],[4,30],[7,27],[15,27]].map(([x,z])=>pt(x,1.2,z)).join(" ")}" fill="none" stroke="#c8f25a" stroke-width="1.8" stroke-linejoin="round"/>`
+};
+const tile=(s,on,w)=>{const rim=[[-24,-24,10.2],[24,-24,10.2],[24,24,10.2],[-24,24,10.2]];const empty=!s.files.length;return `<svg viewBox="0 0 130 120" width="${w}" height="${w*120/130}" aria-hidden="true">${cube(-30,-30,0,60,60,10,"#c9d3e2")}${on?poly(rim,"none",`stroke="#c8f25a" stroke-width="6" opacity=".3"`):""}${poly(rim,"none",`stroke="${on?"#c8f25a":s.c}" stroke-width="${on?2.2:1.5}" ${empty?'stroke-dasharray="4 3"':""}`)}<g opacity="${empty?.5:1}">${OBJ[s.k](s.c)}</g></svg>`};
+
+const stages=[
+ {k:"fe",id:"01-frontend",n:"Frontend",t:"React 19 · Vite · TS",v:"react@19",z:"client",c:"#e5487f",s:"ok",tags:["react","typescript","vite"],files:[
+  ["project-setup.md","# Project setup\nMy default starter. Stays as is until I bump React.\n\n## Steps\n- `npm create vite@latest app -- --template react-ts`\n- Strict TS, path alias `@/` to `src/`\n- Feature folders, not type folders\n\n```bash\nnpm i -D eslint prettier\n```"],
+  ["component-style.md","# Component style\n- One component per file, named export\n- Props typed inline, no `React.FC`\n- Colocate tests: `Button.test.tsx`\n- **Never** fetch inside leaf components"]]},
+ {k:"st",id:"02-styling",n:"Styling",t:"Tailwind v4 · shadcn/ui",v:"tailwind@4",z:"client",c:"#e07a2f",s:"ok",tags:["tailwind","shadcn/ui"],files:[
+  ["tailwind-conventions.md","# Tailwind conventions\n- Tokens live in `@theme`, never raw hex in markup\n- Class order: layout, box, type, colour, state\n- Extract a component after the third copy\n\n```css\n@theme { --color-brand: oklch(64% .2 350); }\n```"],
+  ["dark-mode.md","# Dark mode\nUse the `class` strategy, persist to `localStorage`, respect system on first load."]]},
+ {k:"sm",id:"03-state",n:"State & data",t:"TanStack Query · Zustand",v:"query@5",z:"client",c:"#b98900",s:"ok",tags:["tanstack-query","zustand"],files:[
+  ["server-vs-client-state.md","# Server vs client state\n- Anything from an API is **server state**: TanStack Query\n- UI toggles, wizards: a Zustand slice\n- No Redux unless a client insists"]]},
+ {k:"be",id:"04-backend",n:"Backend",t:"Node 22 · Hono · Zod",v:"node@22",z:"server",c:"#2f9e5a",s:"ok",tags:["hono","zod","rest"],files:[
+  ["api-layout.md","# API layout\n```\nsrc/\n  routes/\n  services/\n  db/\n```\n- Validate every body with Zod at the edge\n- Services never import from routes"],
+  ["error-handling.md","# Error handling\nOne `AppError` class with `status` and `code`. Middleware maps it to JSON."],
+  ["auth.md","# Auth\nSession cookies over JWT for first-party apps."]]},
+ {k:"db",id:"05-database",n:"Database",t:"Postgres 17 · Drizzle",v:"pg@17",z:"server",c:"#1f8fc4",s:"ok",tags:["postgres","drizzle"],files:[
+  ["schema-habits.md","# Schema habits\n- `id uuid default gen_random_uuid()`\n- `created_at`, `updated_at` on every table\n- Soft delete only where legally needed"],
+  ["migrations.md","# Migrations\n`drizzle-kit generate`, then review the SQL by hand before `migrate`."]]},
+ {k:"te",id:"06-testing",n:"Testing",t:"Vitest · Playwright",v:"vitest@3",z:"server",c:"#7a5cf0",s:"ok",tags:["vitest","playwright"],files:[
+  ["what-i-test.md","# What I test\n- Pure logic: Vitest, fast\n- Critical flows: 3 to 5 Playwright specs\n- Skip snapshot tests"]]},
+ {k:"ci",id:"07-ci-cd",n:"CI/CD",t:"GitHub Actions",v:"actions",z:"delivery",c:"#5865c9",s:"ok",tags:["github-actions"],files:[
+  ["pipeline.md","# Pipeline\nlint → typecheck → test → build image → push to registry → deploy on `main` only.\n\n```yaml\non:\n  push:\n    branches: [main]\n```"]]},
+ {k:"vm",id:"08-infra",n:"Containers & VMs",t:"Docker · Compose · Ansible · Caddy",v:"docker@27",z:"infra",c:"#0b7a75",s:"up",tags:["docker","compose","ubuntu-24.04","ansible","caddy","systemd","ufw"],files:[
+  ["dockerfile.md","# Dockerfile\nMulti-stage, slim base, non-root user.\n\n```dockerfile\nFROM node:22-slim AS build\nWORKDIR /app\nCOPY package*.json ./\nRUN npm ci\nCOPY . .\nRUN npm run build\n\nFROM node:22-slim\nWORKDIR /app\nCOPY --from=build /app/dist ./dist\nCOPY --from=build /app/node_modules ./node_modules\nUSER node\nCMD [\"node\",\"dist/index.js\"]\n```"],
+  ["compose-stack.md","# Compose stack\nOne `compose.yaml` per app on the VM: app, db, proxy.\n\n```yaml\nservices:\n  app:\n    image: ghcr.io/me/app:latest\n    restart: unless-stopped\n    env_file: .env\n  db:\n    image: postgres:17\n    volumes: [pgdata:/var/lib/postgresql/data]\n  caddy:\n    image: caddy:2\n    ports: [\"80:80\", \"443:443\"]\nvolumes:\n  pgdata:\n```\n- Deploy: `docker compose pull && docker compose up -d`\n- Logs: `docker compose logs -f app`"],
+  ["vm-provisioning.md","# VM provisioning\nUbuntu 24.04 LTS, 2 vCPU / 4 GB as the default size.\n\n## First boot\n- Create a sudo user, copy SSH key, disable root login\n- `PasswordAuthentication no` in `sshd_config`\n- `ufw allow OpenSSH 80 443 && ufw enable`\n- Install Docker from the official apt repo\n- Turn on `unattended-upgrades`"],
+  ["ansible-playbooks.md","# Ansible\nEvery VM is rebuilt from a playbook, never hand-edited.\n\n```\ninventory/hosts.ini\nroles/\n  base/      # users, ssh, ufw\n  docker/    # engine + compose plugin\n  app/       # pulls compose.yaml, starts stack\n```\n- Run: `ansible-playbook -i inventory site.yml --limit prod`"],
+  ["reverse-proxy.md","# Reverse proxy\nCaddy for automatic HTTPS. One block per domain.\n\n```\napp.example.com {\n  reverse_proxy app:3000\n}\n```"],
+  ["backups-and-ops.md","# Backups & day-2 ops\n- Nightly `pg_dump` to object storage, keep 14 days\n- VM snapshot before any OS upgrade\n- `docker system prune -af` monthly\n- Restart policy plus a `systemd` unit for anything outside Docker"]]},
+ {k:"ob",id:"09-observability",n:"Observability",t:"Not written yet",v:"todo",z:"infra",c:"#8c959f",s:"todo",tags:["next-to-learn"],files:[]}
+];
+
+const KEY="stack-map-extra";
+let extra={};try{extra=JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){}
+stages.forEach(s=>{(extra[s.id]||[]).forEach(f=>s.files.push(f))});
+let cur=7,curFile=0,query="",raw=false;
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const md=src=>{
+  const out=[];let list=false,code=null;
+  const inl=t=>esc(t).replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>");
+  for(const line of src.split("\n")){
+    if(line.startsWith("```")){if(code===null)code=[];else{out.push("<pre><code>"+esc(code.join("\n"))+"</code></pre>");code=null}continue}
+    if(code!==null){code.push(line);continue}
+    const li=line.match(/^\s*[-*] (.*)/);
+    if(li){if(!list){out.push("<ul>");list=true}out.push("<li>"+inl(li[1])+"</li>");continue}
+    if(list){out.push("</ul>");list=false}
+    const h=line.match(/^(#{1,3}) (.*)/);
+    if(h)out.push(`<h${h[1].length}>${inl(h[2])}</h${h[1].length}>`);
+    else if(line.trim())out.push("<p>"+inl(line)+"</p>");
+  }
+  if(list)out.push("</ul>");if(code)out.push("<pre><code>"+esc(code.join("\n"))+"</code></pre>");
+  return out.join("");
+};
+const lines=f=>f[1].split("\n").length;
+const hits=s=>!query||(s.n+" "+s.t+" "+s.tags.join(" ")+" "+s.files.map(f=>f[0]+" "+f[1]).join(" ")).toLowerCase().includes(query);
+const chart=document.getElementById("chart"),board=document.getElementById("board"),svgL=document.getElementById("lines"),reader=document.getElementById("reader");
+const ZC={client:"#3aa0ff",server:"#2fd08a",delivery:"#8b7bff",infra:"#ff9b4a"};
+const narrowQ=matchMedia("(max-width:820px)");
+const draw=()=>{
+  const n=stages.length,narrow=narrowQ.matches;
+  let pts,W,H;
+  if(narrow){const G=150;W=80+G*n;H=262;pts=stages.map((s,i)=>({x:75+i*G,y:112+Math.sin(i*1.3)*10}))}
+  else{const G=142,T=96;W=chart.clientWidth;H=T+G*n;const cx=W/2+18,amp=Math.min(W*.18,80);pts=stages.map((s,i)=>({x:cx+Math.sin(i*1.15)*amp,y:T+i*G}))}
+  board.style.width=W+"px";board.style.height=H+"px";
+  let g="";
+  const zones=[];stages.forEach((s,i)=>{const z=zones[zones.length-1];if(z&&z.z===s.z)z.b=i;else zones.push({z:s.z,a:i,b:i})});
+  zones.forEach(z=>{const c=ZC[z.z]||"#888";
+    if(narrow){const x1=z.a?(pts[z.a-1].x+pts[z.a].x)/2:0,x2=z.b<n-1?(pts[z.b].x+pts[z.b+1].x)/2:W;g+=`<rect x="${x1}" y="0" width="${x2-x1}" height="${H}" fill="${c}" opacity=".06"/><line x1="${x1}" y1="0" x2="${x1}" y2="${H}" stroke="${c}" stroke-opacity=".35"/>`}
+    else{const y1=z.a?(pts[z.a-1].y+pts[z.a].y)/2:0,y2=z.b<n-1?(pts[z.b].y+pts[z.b+1].y)/2:H;g+=`<rect x="0" y="${y1}" width="${W}" height="${y2-y1}" fill="${c}" opacity=".05"/><line x1="0" y1="${y1}" x2="${W}" y2="${y1}" stroke="${c}" stroke-opacity=".35" stroke-dasharray="2 6"/>`;
+      for(let y=y1+10;y<y2;y+=10)g+=`<line x1="0" y1="${y}" x2="${(y-y1)%50<1?12:6}" y2="${y}" stroke="${c}" stroke-opacity=".5"/>`}
+  });
+  for(let i=1;i<n;i++){const a=pts[i-1],b=pts[i],done=i<=cur;g+=`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${done?"#c8f25a":"#3a4664"}" stroke-width="${done?2.5:2}" ${done?"":'stroke-dasharray="3 6"'} stroke-linecap="round"/>`}
+  svgL.innerHTML=g;
+  board.querySelectorAll(".node,.lab,.zl").forEach(e=>e.remove());
+  let h="";
+  zones.forEach(z=>{const p=pts[z.a];h+=narrow?`<div class="zl" style="left:${(z.a?(pts[z.a-1].x+p.x)/2:0)+8}px;top:8px;color:${ZC[z.z]}">${esc(z.z)}</div>`:`<div class="zl" style="left:18px;top:${(z.a?(pts[z.a-1].y+p.y)/2:0)+8}px;color:${ZC[z.z]}">${esc(z.z)}</div>`});
+  stages.forEach((s,i)=>{
+    const p=pts[i],on=i===cur,dim=hits(s)?"":" dim",cx=narrow?0:W/2+18;
+    const pip=`<span class="pips" style="--c:${s.c}">${s.files.map(()=>"<i></i>").join("")}</span>`;
+    h+=`<button class="node${dim}" style="left:${p.x}px;top:${p.y}px" data-i="${i}" aria-label="${esc(s.n)}" aria-pressed="${on}">${tile(s,on,narrow?120:128)}</button>`;
+    if(narrow)h+=`<div class="lab b${on?" on":""}${dim}" style="left:${p.x}px;top:${p.y+44}px" data-i="${i}"><strong>${esc(s.n)}</strong><span>${esc(s.v)}</span>${pip}</div>`;
+    else{const r=p.x<=cx;h+=`<div class="lab${r?"":" l"}${on?" on":""}${dim}" style="left:${r?p.x+66:p.x-66}px;top:${p.y-8}px" data-i="${i}"><strong>${esc(s.n)}</strong><span>${esc(s.v)}</span>${pip}</div>`}
+  });
+  board.insertAdjacentHTML("beforeend",h);
+};
+const meta=()=>{
+  document.getElementById("mL").textContent=stages.length;
+  document.getElementById("mP").textContent=stages.reduce((a,s)=>a+s.files.length,0);
+  document.getElementById("mN").textContent=stages.reduce((a,s)=>a+s.files.reduce((b,f)=>b+lines(f),0),0);
+};
+const render=()=>{
+  const s=stages[cur],f=s.files[curFile],pv=stages[cur-1],nx=stages[cur+1];
+  const lab={ok:"stable",up:"upgrading",todo:"empty"}[s.s];
+  reader.style.setProperty("--c",s.c);
+  reader.innerHTML=`
+   <div class="crumb">stack / ${esc(s.z)} / <b>${esc(s.id)}</b>${f?" / "+esc(f[0]):""}</div>
+   <div class="head"><span class="big">${tile(s,false,104)}</span>
+    <div class="ht"><h2>${esc(s.n)}</h2><p>${esc(s.t)}</p></div>
+    <div class="side"><span class="status ${s.s}">${lab}</span><span class="depth">layer ${cur+1} of ${stages.length}</span></div></div>
+   <div class="chips">${s.tags.map(t=>`<span class="chip">${esc(t)}</span>`).join("")}</div>
+   <div class="tabs" role="tablist">${s.files.map((x,j)=>`<button class="tab" role="tab" data-f="${j}" aria-selected="${j===curFile}">${esc(x[0])}<small>${lines(x)}</small></button>`).join("")}
+    <label class="add">+ add .md<input type="file" id="up" accept=".md,.markdown,text/markdown" multiple></label></div>
+   ${f?`<div class="doc"><div class="dbar"><span>${esc(f[0])} · ${lines(f)} lines</span><div class="seg"><button data-raw="0" aria-pressed="${!raw}">Preview</button><button data-raw="1" aria-pressed="${raw}">Raw</button></div><button class="cp" id="cp">Copy</button></div>${raw?`<pre class="raw">${esc(f[1])}</pre>`:`<div class="md">${md(f[1])}</div>`}</div>`:`<div class="none">Nothing written for ${esc(s.n)} yet. Drop a .md file in with “+ add .md” to start this layer.</div>`}
+   <div class="steps">${pv?`<button class="step" data-go="${cur-1}"><small>↑ shallower</small><strong>${esc(pv.n)}</strong></button>`:""}${nx?`<button class="step nx" data-go="${cur+1}"><small>deeper ↓</small><strong>${esc(nx.n)}</strong></button>`:""}</div>
+   <p class="note">Layers and playbooks are sample content. Files you add are kept in this browser only. Tip: ↑ ↓ move between layers.</p>`;
+};
+const select=(i,scroll)=>{if(i<0||i>=stages.length)return;cur=i;curFile=0;render();draw();
+  const nd=board.querySelector(`.node[data-i="${i}"]`);if(nd&&scroll!==false)nd.scrollIntoView({block:"nearest",inline:"center",behavior:"smooth"})};
+board.addEventListener("click",e=>{const t=e.target.closest("[data-i]");if(t)select(+t.dataset.i,false)});
+reader.addEventListener("click",e=>{
+  const t=e.target.closest(".tab");if(t){curFile=+t.dataset.f;render();return}
+  const r=e.target.closest("[data-raw]");if(r){raw=r.dataset.raw==="1";render();return}
+  const g=e.target.closest("[data-go]");if(g){select(+g.dataset.go);return}
+  if(e.target.id==="cp"){const f=stages[cur].files[curFile];navigator.clipboard?.writeText(f[1]).then(()=>{e.target.textContent="Copied"},()=>{e.target.textContent="Blocked"})}
+});
+reader.addEventListener("change",async e=>{
+  if(e.target.id!=="up")return;
+  const s=stages[cur];
+  for(const file of e.target.files){const f=[file.name,await file.text()];s.files.push(f);(extra[s.id]=extra[s.id]||[]).push(f)}
+  if(s.s==="todo"&&s.files.length){s.s="up";s.t="In progress"}
+  try{localStorage.setItem(KEY,JSON.stringify(extra))}catch(err){}
+  curFile=s.files.length-1;render();draw();meta();
+});
+const q=document.getElementById("q");
+q.addEventListener("input",()=>{query=q.value.trim().toLowerCase();draw();if(query&&!hits(stages[cur])){const i=stages.findIndex(hits);if(i>=0)select(i)}});
+document.addEventListener("keydown",e=>{
+  if(e.target.tagName==="INPUT")return;
+  if(e.key==="/"){e.preventDefault();q.focus()}
+  else if(e.key==="ArrowDown"||e.key==="j"){e.preventDefault();select(cur+1)}
+  else if(e.key==="ArrowUp"||e.key==="k"){e.preventDefault();select(cur-1)}
+});
+const ro=new ResizeObserver(()=>draw());ro.observe(chart);
+narrowQ.addEventListener("change",draw);
+meta();render();draw();
+if(narrowQ.matches){const nd=board.querySelector(`.node[data-i="${cur}"]`);if(nd)chart.scrollLeft=nd.offsetLeft-chart.clientWidth/2}
+}
+</script>
+</body>
+</html>
