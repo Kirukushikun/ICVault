@@ -31,7 +31,7 @@
     </head>
     <body class="min-h-screen">
         <header class="sticky top-0 z-50 flex items-center gap-3 px-5 py-3
-                       bg-[#161617]/85 backdrop-blur-md border-b border-border">
+                       bg-bg-secondary/85 backdrop-blur-md border-b border-border">
             <a href="{{ route('hub') }}" class="flex items-center gap-2 no-underline text-white shrink-0">
                 <img src="{{ asset('images/ic-logo.png') }}" alt="" class="w-6 h-6 object-contain" />
                 <span class="font-display text-[15px] font-bold tracking-wide leading-none">IC<span class="text-red">Vault</span></span>

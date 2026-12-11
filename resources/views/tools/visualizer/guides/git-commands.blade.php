@@ -20,9 +20,9 @@
        inset  (terminal, zones, repo)  a touch under the page
        bg / panel                      the page and its cards
        lift   (explain)                a touch over the panel            */
-  --inset:#161617;       /* same tone as the app's sidebar */
-  --bg:#1A1A1D;
-  --panel:#222226;       /* matches .card in the app shell */
+  --inset:var(--color-bg-secondary);       /* same tone as the app's sidebar */
+  --bg:var(--color-bg);
+  --panel:var(--color-card-bg);       /* matches .card in the app shell */
   --panel-lift:#27272C;
   --panel-2:#1c1c20;
   --line:rgba(255,255,255,.08);

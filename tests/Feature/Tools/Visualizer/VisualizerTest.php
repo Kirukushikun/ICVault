@@ -140,7 +140,7 @@ class VisualizerTest extends TestCase
                 );
             }
 
-            $this->assertStringContainsString('#1A1A1D', $html, "Guide [{$slug}] is not on the ICVault page colour.");
+            $this->assertStringContainsString('--bg:var(--color-bg)', $html, "Guide [{$slug}] is not on the ICVault page colour.");
         }
     }
 

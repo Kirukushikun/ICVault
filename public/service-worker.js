@@ -22,7 +22,7 @@
    ============================================================= */
 
 /* Bump to invalidate everything: old caches are dropped on activate. */
-const VERSION = 'icvault-v1';
+const VERSION = 'icvault-v2';
 
 const ASSET_CACHE = `${VERSION}-assets`;
 const FONT_CACHE = `${VERSION}-fonts`;

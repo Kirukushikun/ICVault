@@ -16,7 +16,7 @@
 
         @livewireStyles
     </head>
-    <body class="min-h-screen flex items-center justify-center text-white p-6">
+    <body class="[--spot:50%] min-h-screen flex items-center justify-center text-white p-6">
         {{ $slot }}
 
         <x-toast />
