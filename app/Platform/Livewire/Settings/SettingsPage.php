@@ -2,6 +2,7 @@
 
 namespace App\Platform\Livewire\Settings;
 
+use App\Platform\Backup\BackupService;
 use App\Platform\Support\Tool;
 use App\Platform\Support\ToolRegistry;
 use Illuminate\Validation\Rule;
@@ -76,9 +77,10 @@ class SettingsPage extends Component
         $this->password = '';
     }
 
-    public function render(ToolRegistry $registry)
+    public function render(ToolRegistry $registry, BackupService $backups)
     {
         return view('platform.settings.settings-page', [
+            'backupTools' => $backups->tools(),
             'toolsWithSettings' => $registry->enabled()->filter(fn (Tool $tool) => $tool->hasSettings()),
         ]);
     }

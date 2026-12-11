@@ -25,6 +25,10 @@ final readonly class Tool
         public ?string $settingsRoute,
         /** @var array<int, NavItem> */
         public array $navItems,
+        /** @var array<int, string> Tables to back up, parents before the tables that reference them. */
+        public array $backupTables = [],
+        /** @var array<string, array{disk: string, path: string}> Backed-up tables whose rows point at a stored file. */
+        public array $backupFiles = [],
     ) {}
 
     /** @param array<string, mixed> $config */
@@ -46,6 +50,8 @@ final readonly class Tool
                 fn (array $item) => NavItem::fromConfig($item),
                 $config['nav'] ?? []
             ),
+            backupTables: $config['backup']['tables'] ?? [],
+            backupFiles: $config['backup']['files'] ?? [],
         );
     }
 

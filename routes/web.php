@@ -1,5 +1,6 @@
 <?php
 
+use App\Platform\Http\Controllers\BackupController;
 use App\Platform\Livewire\Auth\LoginPage;
 use App\Platform\Livewire\Hub\HubPage;
 use App\Platform\Livewire\Settings\SettingsPage;
@@ -38,6 +39,8 @@ Route::post('/logout', function () {
 Route::middleware('auth')->group(function () {
     Route::get('/', HubPage::class)->name('hub');
     Route::get('/settings', SettingsPage::class)->name('settings');
+    Route::get('/settings/backup', [BackupController::class, 'export'])->name('backup.export');
+    Route::post('/settings/backup', [BackupController::class, 'import'])->name('backup.import');
 
     /*
     |----------------------------------------------------------------------

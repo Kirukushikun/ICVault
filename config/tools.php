@@ -22,6 +22,11 @@ use App\Tools\Visualizer\VisualizerTool;
 | Nothing else needs to change. Keep this file pure data so `config:cache`
 | keeps working — live numbers come from the `summary` provider class.
 |
+| A tool with data of its own lists it under `backup` so Settings can save and
+| restore it: `tables` parent-first (a table comes after the ones its foreign
+| keys point to), and `files` for any table whose rows point at a file on a
+| disk, naming the disk and path columns.
+|
 */
 
 return [
@@ -37,6 +42,13 @@ return [
         'status' => 'active',
         'enabled' => true,
         'summary' => QuizTool::class,
+
+        'backup' => [
+            'tables' => [
+                'categories', 'quiz_preferences', 'quiz_sessions', 'import_batches',
+                'questions', 'attempts', 'tips',
+            ],
+        ],
 
         // Inner pages, shown nested in the sidebar while this tool is open.
         'nav' => [
@@ -70,6 +82,10 @@ return [
         'status' => 'active',
         'enabled' => true,
         'summary' => StackTool::class,
+
+        'backup' => [
+            'tables' => ['stack_layers', 'stack_playbooks'],
+        ],
     ],
 
     'lab' => [
@@ -82,6 +98,15 @@ return [
         'status' => 'active',
         'enabled' => true,
         'summary' => LabTool::class,
+
+        'backup' => [
+            'tables' => [
+                'idp_activities', 'idp_sources', 'idp_attachments', 'idp_reviews', 'idp_snapshots',
+            ],
+            'files' => [
+                'idp_attachments' => ['disk' => 'disk', 'path' => 'path'],
+            ],
+        ],
     ],
 
 ];
