@@ -155,6 +155,95 @@ document.addEventListener('alpine:init', () => {
     }));
 });
 
+/* =============================================================
+   ICVault's own confirm, alert and prompt, used wherever the browser's
+   plain pop-ups would have been:
+
+     await vault.confirm({ title, message, ok, danger })  -> true | false
+     await vault.alert(message, title)
+     await vault.prompt({ title, value, ok })             -> string | null
+   ============================================================= */
+
+function openModal({ title, message = '', ok = 'OK', cancel = 'Cancel', danger = false, value = null }) {
+    return new Promise((resolve) => {
+        const make = (tag, props = {}) => Object.assign(document.createElement(tag), props);
+        const dialog = make('dialog', { className: 'v-modal' });
+        const form = make('form', { method: 'dialog' });
+        const heading = make('h2', { textContent: title, id: 'vModalTitle' });
+        const actions = make('div', { className: 'v-acts' });
+        let input = null;
+
+        dialog.setAttribute('aria-labelledby', 'vModalTitle');
+        form.append(heading);
+
+        // Text is only ever set as text: file and category names end up in here.
+        if (message) form.append(make('p', { textContent: message }));
+
+        if (value !== null) {
+            input = make('input', { className: 'v-input', value, maxLength: 120 });
+            input.setAttribute('aria-labelledby', 'vModalTitle');
+            form.append(input);
+        }
+
+        if (cancel) {
+            const no = make('button', { type: 'button', className: 'v-btn', textContent: cancel });
+            no.onclick = () => dialog.close();
+            // Something destructive starts on Cancel, so a stray Enter is harmless.
+            no.autofocus = danger;
+            actions.append(no);
+        }
+
+        const yes = make('button', { className: 'v-btn primary', value: 'ok', textContent: ok });
+        yes.autofocus = !danger && value === null;
+        actions.append(yes);
+        if (input) input.autofocus = true;
+
+        form.append(actions);
+        dialog.append(form);
+
+        // A click on the dialog itself, rather than the form in it, is the backdrop.
+        dialog.addEventListener('click', (event) => event.target === dialog && dialog.close());
+        dialog.addEventListener('close', () => {
+            const accepted = dialog.returnValue === 'ok';
+            dialog.remove();
+            resolve(input ? (accepted ? input.value : null) : accepted);
+        });
+
+        document.body.append(dialog);
+        dialog.showModal();
+        input?.select();
+    });
+}
+
+window.vault = {
+    confirm: (options) => openModal({ ok: 'Confirm', ...options }),
+    alert: (message, title = 'Something went wrong') => openModal({ title, message, cancel: null }),
+    prompt: (options) => openModal({ value: '', ...options }),
+};
+
+/* wire:confirm asks through the same dialog. Livewire won't let its own
+   directive be replaced by name, so this runs right after it and swaps out how
+   it asks. */
+document.addEventListener('livewire:init', () => {
+    window.Livewire.hook('directive.init', ({ el, directive }) => {
+        if (directive.value !== 'confirm') return;
+
+        el.__livewire_confirm = async (action) => {
+            // Read at click time: the question can change, or go away, between renders.
+            const text = el.getAttribute('wire:confirm');
+
+            if (text === null) return action();
+
+            // "Delete this? It can't be undone." is a heading and a detail.
+            const [, title = text, message = ''] = text.match(/^(.*?\?)\s*(.*)$/s) ?? [];
+            const verb = title.split(' ')[0];
+            const danger = ['Delete', 'Discard', 'Reset'].includes(verb);
+
+            if (await window.vault.confirm({ title, message, danger, ok: danger ? verb : 'Confirm' })) action();
+        };
+    });
+});
+
 /* ---------- service worker ---------- */
 
 if ('serviceWorker' in navigator) {

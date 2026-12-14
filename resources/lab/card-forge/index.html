@@ -1120,8 +1120,8 @@ function createProject(){
   const p={id:uid(),name,emoji:selEmoji,color:selColor,cards:[]};
   state.projects.unshift(p);save();closeModal();selectProject(p.id);showToast(`"${name}" created 🎉`);
 }
-function deleteProject(id,e){
-  e.stopPropagation();if(!confirm('Delete this project?'))return;
+async function deleteProject(id,e){
+  e.stopPropagation();if(!await ask('Delete this project?','Its cards are deleted with it.'))return;
   state.projects=state.projects.filter(p=>p.id!==id);
   if(state.activeProjectId===id){
     state.activeProjectId=state.projects[0]?.id||null;
@@ -1147,7 +1147,9 @@ function saveEditCard(cardId){
   const q=document.getElementById('editQ').value.trim();const a=document.getElementById('editA').value.trim();if(!q||!a)return;
   const c=activeProject().cards.find(x=>x.id===cardId);c.q=q;c.a=a;save();closeModal();renderProjectView();
 }
-function deleteCard(cardId){if(!confirm('Delete this card?'))return;const p=activeProject();p.cards=p.cards.filter(c=>c.id!==cardId);save();renderSidebar();renderDrawerList();renderProjectView();}
+// ICVault's own dialog when framed by it; the browser's when opened on its own.
+async function ask(title,message){const v=window.parent!==window&&window.parent.vault;return v?v.confirm({title,message,ok:'Delete',danger:true}):confirm(title)}
+async function deleteCard(cardId){if(!await ask('Delete this card?'))return;const p=activeProject();p.cards=p.cards.filter(c=>c.id!==cardId);save();renderSidebar();renderDrawerList();renderProjectView();}
 
 function openImport(){
   showModal(`<div class="modal"><div class="modal-handle"></div><div class="modal-body"><h3>Import Cards</h3><div class="tab-row"><button class="tab-btn active" id="tabText" onclick="switchImportTab('text')">Paste Text</button><button class="tab-btn" id="tabAI" onclick="switchImportTab('ai')"><i class="fa-solid fa-wand-magic-sparkles"></i> AI Generate</button></div><div id="importTabContent"></div></div></div>`);

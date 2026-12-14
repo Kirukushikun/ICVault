@@ -59,7 +59,13 @@ final class StackController
 
     public function updatePlaybook(Request $request, StackPlaybook $playbook)
     {
-        $playbook->update($this->validatePlaybook($request, $playbook->layer, $playbook));
+        $data = $this->validatePlaybook($request, $playbook->layer, $playbook);
+
+        // The same text under the same name is no change, so "last updated" stays
+        // put. A file stored with Windows line endings still counts as the same.
+        if ($data['filename'] !== $playbook->filename || $data['content'] !== $this->plain($playbook->content)) {
+            $playbook->update($data);
+        }
 
         return response()->json($playbook->payload());
     }
@@ -136,6 +142,12 @@ final class StackController
             'filename.unique' => "This layer already has a playbook called {$filename}.",
         ]);
 
-        return ['filename' => $data['filename'], 'content' => $data['content'] ?? ''];
+        return ['filename' => $data['filename'], 'content' => $this->plain($data['content'] ?? '')];
+    }
+
+    /** One kind of line ending and no space around the file, so equal text compares as equal. */
+    private function plain(string $content): string
+    {
+        return trim(str_replace(["\r\n", "\r"], "\n", $content));
     }
 }

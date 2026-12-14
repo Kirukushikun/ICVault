@@ -75,18 +75,66 @@ const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const day={month:'short',day:'numeric',year:'numeric'};
 const updated=(f,time)=>'Updated '+new Date(f.updated).toLocaleString('en-US',time?{...day,hour:'numeric',minute:'2-digit'}:day);
 
+/* ---------- what changed ---------- */
+// Line endings and space around the whole file don't count as a change; the server ignores them too.
+const norm=t=>String(t).replace(/\r\n?/g,'\n').trim();
+const linesOf=t=>{const a=String(t).replace(/\r\n?/g,'\n').split('\n');while(a.length&&!a[a.length-1].trim())a.pop();return a};
+
+/** Which lines of `now` are new, which of `was` are gone, and where in `now` they were. */
+function compare(was,now){
+  const a=linesOf(was),b=linesOf(now),added=new Set(),cut=new Set(),removed=[];
+  let s=0,ea=a.length,eb=b.length;
+  while(s<ea&&s<eb&&a[s]===b[s])s++;
+  while(ea>s&&eb>s&&a[ea-1]===b[eb-1]){ea--;eb--}
+  const n=ea-s,m=eb-s,drop=(i,j)=>{removed.push(a[s+i]);cut.add(s+j)},take=j=>added.add(s+j);
+  // Longest common subsequence of the part that differs. A huge rewrite is simply all old out, all new in.
+  if(n*m>4e6){for(let i=0;i<n;i++)drop(i,0);for(let j=0;j<m;j++)take(j)}
+  else{
+    const t=Array.from({length:n+1},()=>new Uint32Array(m+1));
+    for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)t[i][j]=a[s+i]===b[s+j]?t[i+1][j+1]+1:Math.max(t[i+1][j],t[i][j+1]);
+    let i=0,j=0;
+    while(i<n||j<m){
+      if(i<n&&j<m&&a[s+i]===b[s+j]){i++;j++}
+      else if(i<n&&(j===m||t[i+1][j]>=t[i][j+1])){drop(i,j);i++}
+      else{take(j);j++}
+    }
+  }
+  return {added,cut,removed,length:b.length};
+}
+const count=(n,word)=>`${n} line${n===1?'':'s'} ${word}`;
+
+/** Paints the highlights behind the textarea and says what saving would do. */
+function mark(){
+  const f=files[cur],text=$('svText').value,save=view.querySelector('[data-act=save]');
+  if(mode!=='edit')return;
+  const same=norm(text)===norm(f.content),renamed=$('svName').value.trim()!==f.filename;
+  const d=same?{added:new Set(),cut:new Set(),removed:[],length:0}:compare(f.content,text);
+  $('svMarks').innerHTML=text.split('\n').map((line,i)=>{
+    const c=(d.added.has(i)?' add':'')+(d.cut.has(i)?' cut':'')+(i===d.length-1&&d.cut.has(d.length)?' cut-end':'');
+    return `<div class="sv-line${c}">${esc(line)||'\u200b'}</div>`;
+  }).join('');
+  $('svMarks').scrollTop=$('svText').scrollTop;
+  const parts=[];
+  if(d.added.size)parts.push(count(d.added.size,'added'));
+  if(d.removed.length)parts.push(count(d.removed.length,'removed'));
+  if(renamed)parts.push('renamed');
+  $('svSum').textContent=parts.join(' · ')||'No changes';
+  $('svGone').innerHTML=d.removed.length?`<span class="sv-label">Removed</span><pre>${d.removed.map(l=>esc(l)||'\u200b').join('\n')}</pre>`:'';
+  save.disabled=same&&!renamed;
+}
+
 /** Leaving the editor throws typing away, so every way out asks first. */
 const dirty=()=>{
   if(mode!=='edit'&&mode!=='new')return false;
   const f=mode==='edit'?files[cur]:{filename:'',content:''};
-  return $('svName').value!==f.filename||$('svText').value!==f.content;
+  return $('svName').value!==f.filename||norm($('svText').value)!==norm(f.content);
 };
-const mayLeave=()=>!dirty()||confirm('Discard your unsaved changes?');
+const mayLeave=async()=>!dirty()||await vault.confirm({title:'Discard your unsaved changes?',ok:'Discard',cancel:'Keep editing',danger:true});
 
 /* ---------- drawing ---------- */
 // The newline after <textarea> and <pre> is the one HTML swallows.
-const editor=f=>`<div class="card sv-doc"><div class="sv-bar"><span>${f?'Edit playbook':'New playbook'}</span><button type="button" class="sv-btn" data-act="cancel">Cancel</button><button type="button" class="sv-btn primary" data-act="save">Save</button></div>
-  <div class="sv-edit"><label class="sv-label" for="svName">File name</label><input class="sv-in" id="svName" maxlength="120" placeholder="file-name.md" value="${esc(f?.filename??'')}"><label class="sv-label" for="svText">Content</label><textarea class="sv-in" id="svText" spellcheck="false" placeholder="Write in Markdown…">\n${esc(f?.content??'')}</textarea></div></div>`;
+const editor=f=>`<div class="card sv-doc"><div class="sv-bar"><span>${f?'Edit playbook<small id="svSum" role="status">No changes</small>':'New playbook'}</span><button type="button" class="sv-btn" data-act="cancel">Cancel</button><button type="button" class="sv-btn primary" data-act="save">Save</button></div>
+  <div class="sv-edit"><label class="sv-label" for="svName">File name</label><input class="sv-in" id="svName" maxlength="120" placeholder="file-name.md" value="${esc(f?.filename??'')}"><label class="sv-label" for="svText">Content</label><div class="sv-code"><div class="sv-marks" id="svMarks" aria-hidden="true"></div><textarea class="sv-in" id="svText" spellcheck="false" placeholder="Write in Markdown…">\n${esc(f?.content??'')}</textarea></div><div class="sv-gone" id="svGone"></div></div></div>`;
 const reader=f=>`<div class="card sv-doc"><div class="sv-bar"><span>${esc(f.filename)}<small>${updated(f,true)}</small></span><div class="sv-seg"><button type="button" data-mode="preview" aria-pressed="${mode==='preview'}">Preview</button><button type="button" data-mode="raw" aria-pressed="${mode==='raw'}">Raw</button></div><button type="button" class="sv-btn" data-act="copy">Copy</button><button type="button" class="sv-btn" data-act="edit">Edit</button><button type="button" class="sv-btn danger" data-act="delete">Delete</button></div>
   ${!f.content.trim()?'<div class="sv-none">This file is empty.</div>':mode==='raw'?`<pre class="sv-raw">\n${esc(f.content)}</pre>`:`<div class="sv-md">${f.html}</div>`}</div>`;
 const empty='<label class="sv-up sv-drop"><b>No playbooks yet</b><span>Drop .md files here, click to browse, or use “+ New” to write one.</span><input type="file" accept=".md,.markdown,text/markdown" multiple></label>';
@@ -96,14 +144,17 @@ const render=()=>{
   root.dataset.stage=JSON.stringify(stage);
   list.innerHTML=files.map((x,i)=>`<li><button type="button" data-f="${i}" aria-current="${i===cur&&mode!=='new'}">${esc(x.filename)}<small>${updated(x)}</small></button></li>`).join('');
   view.innerHTML=mode==='new'?editor():!f?empty:mode==='edit'?editor(f):reader(f);
+  if(mode==='edit'&&f)mark();
   // Keeps the open file in the address, so it can be bookmarked or reloaded.
   history.replaceState(history.state,'',location.pathname+(f?'?file='+f.id:''));
 };
 const show=(i,m='preview')=>{cur=i;mode=m;render()};
 
 /* ---------- actions ---------- */
-list.addEventListener('click',e=>{const t=e.target.closest('[data-f]');if(t&&mayLeave())show(+t.dataset.f)});
-$('svNew').onclick=()=>{if(mayLeave()){show(cur,'new');$('svName').focus()}};
+list.addEventListener('click',async e=>{const t=e.target.closest('[data-f]');if(t&&await mayLeave())show(+t.dataset.f)});
+$('svNew').onclick=async()=>{if(await mayLeave()){show(cur,'new');$('svName').focus()}};
+view.addEventListener('input',e=>{if(e.target.id==='svText'||e.target.id==='svName')mark()});
+view.addEventListener('scroll',e=>{if(e.target.id==='svText')$('svMarks').scrollTop=e.target.scrollTop},true);
 view.addEventListener('click',async e=>{
   const t=e.target.closest('button');
   if(!t)return;
@@ -111,13 +162,13 @@ view.addEventListener('click',async e=>{
   if(t.dataset.mode){show(cur,t.dataset.mode);return}
   switch(t.dataset.act){
     case 'edit': show(cur,'edit');$('svText').focus({preventScroll:true}); break;
-    case 'cancel': if(mayLeave())show(cur); break;
+    case 'cancel': if(await mayLeave())show(cur); break;
     case 'copy': copy(f.content,t); break;
     case 'save': save(t); break;
     case 'delete':
-      if(!confirm(`Delete "${f.filename}"? This can't be undone.`))return;
+      if(!await vault.confirm({title:`Delete "${f.filename}"?`,message:"This can't be undone.",ok:'Delete',danger:true}))return;
       try{await api('DELETE','/playbooks/'+f.id);files.splice(cur,1);show(Math.max(0,cur-1));toast('Playbook deleted.')}
-      catch(err){alert('Could not delete: '+err.message)}
+      catch(err){vault.alert(err.message,'Could not delete')}
   }
 });
 async function copy(text,btn){
@@ -135,19 +186,33 @@ async function save(btn){
     const saved=await api(isNew?'POST':'PATCH',isNew?`/layers/${stage.id}/playbooks`:'/playbooks/'+files[cur].id,body);
     if(isNew)files.push(saved);else files[cur]=saved;
     show(isNew?files.length-1:cur);toast('✓ Playbook saved');
-  }catch(err){btn.disabled=false;alert('Could not save: '+err.message)}
+  }catch(err){btn.disabled=false;vault.alert(err.message,'Could not save')}
 }
 async function add(picked){
-  if(!picked.length||!mayLeave())return;
-  const failed=[];
+  if(!picked.length||!await mayLeave())return;
+  const failed=[],same=[],changed=[];
   let added=0;
   for(const file of picked){
     if(!/\.(md|markdown)$/i.test(file.name)){failed.push(`${file.name}: only .md files can be added.`);continue}
-    try{files.push(await api('POST',`/layers/${stage.id}/playbooks`,{filename:file.name,content:await file.text()}));added++}
+    try{
+      const content=await file.text(),at=files.findIndex(f=>f.filename.toLowerCase()===file.name.toLowerCase());
+      if(at<0){files.push(await api('POST',`/layers/${stage.id}/playbooks`,{filename:file.name,content}));added++}
+      else if(norm(content)===norm(files[at].content))same.push({at,name:file.name});
+      else changed.push({at,content,name:file.name});
+    }
     catch(err){failed.push(`${file.name}: ${err.message}`)}
   }
-  if(added){show(files.length-1);toast(`✓ Added ${added} playbook${added===1?'':'s'}`)}
-  if(failed.length)alert('Could not add:\n'+failed.join('\n'));
+  if(changed.length){
+    // Nothing is saved yet: the editor shows what differs, and Save or Cancel decides.
+    show(changed[0].at,'edit');
+    $('svText').value=changed[0].content;
+    mark();
+    toast('Not saved yet. Check the changes, then Save.');
+  }
+  else if(added){show(files.length-1);toast(`✓ Added ${added} playbook${added===1?'':'s'}`)}
+  else if(same.length){show(same[0].at);toast(same.length===1?`No changes: ${same[0].name} is the same`:`No changes in ${same.length} files`)}
+  if(changed.length>1)failed.push(...changed.slice(1).map(c=>`${c.name}: has changes too. Upload it again after this one.`));
+  if(failed.length)vault.alert(failed.join('\n'),'Not added yet');
 }
 desk.addEventListener('change',e=>{if(e.target.type==='file'){const picked=[...e.target.files];e.target.value='';add(picked)}});
 desk.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('Files')){e.preventDefault();desk.classList.add('over')}});
@@ -156,7 +221,7 @@ desk.addEventListener('drop',e=>{desk.classList.remove('over');if(e.dataTransfer
 
 /* ---------- technologies ---------- */
 const form=dialog.querySelector('form');
-$('svTech').onclick=()=>{if(mayLeave()){show(cur);form.reset();dialog.showModal()}};
+$('svTech').onclick=async()=>{if(await mayLeave()){show(cur);form.reset();dialog.showModal()}};
 form.querySelector('[type=button]').onclick=()=>dialog.close();
 form.onsubmit=async e=>{
   e.preventDefault();
@@ -169,8 +234,19 @@ form.onsubmit=async e=>{
 const gone=new AbortController(),on={signal:gone.signal};
 const live=fn=>e=>root.isConnected?fn(e):gone.abort();
 window.addEventListener('beforeunload',live(e=>{if(dirty())e.preventDefault()}),on);
-// Links here swap the page without unloading it, so they need their own guard.
-document.addEventListener('livewire:navigate',live(e=>{if(!mayLeave())e.preventDefault()}),on);
+// Links here swap the page without unloading it, so they need their own guard. The
+// answer comes later, so the visit is stopped first and made again if they agree.
+let leaving=false;
+document.addEventListener('livewire:navigate',live(e=>{
+  if(leaving||!dirty())return;
+  e.preventDefault();
+  const {url,history:back}=e.detail;
+  mayLeave().then(yes=>{
+    if(yes){leaving=true;Livewire.navigate(url.href??url)}
+    // Back or Forward has already changed the address, so put this page's back.
+    else if(back)history.replaceState(history.state,'','/stack/'+stage.id+(files[cur]?'?file='+files[cur].id:''));
+  });
+}),on);
 
 render();
 })();

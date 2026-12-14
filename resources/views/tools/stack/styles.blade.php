@@ -135,6 +135,17 @@ a.sv-art .sv-m-curve{stroke-dasharray:1 1}
 .sv-edit{padding:16px 20px 20px;display:grid;gap:6px}
 .sv-edit .sv-label:not(:first-child){margin-top:10px}
 .stack-vault .sv-edit textarea{min-height:420px;resize:vertical;font:12.5px/1.7 var(--mono);tab-size:2}
+/* Changed lines are painted on a copy of the text behind a see-through textarea,
+   so the copy has to wrap exactly as the textarea does. */
+.sv-code{position:relative;background:var(--field);border-radius:8px}
+.stack-vault .sv-code textarea{position:relative;display:block;background:transparent;scrollbar-gutter:stable}
+.sv-marks{position:absolute;inset:0;overflow:hidden;scrollbar-gutter:stable;padding:10px 12px;border:1px solid transparent;font:12.5px/1.7 var(--mono);tab-size:2;white-space:pre-wrap;overflow-wrap:break-word;color:transparent;pointer-events:none}
+.sv-line.add{background:rgba(46,156,107,.28);box-shadow:-12px 0 0 rgba(46,156,107,.28),-9px 0 0 #4fcf95}
+.sv-line.cut{box-shadow:inset 0 2px 0 var(--pink)}
+.sv-line.add.cut{box-shadow:inset 0 2px 0 var(--pink),-12px 0 0 rgba(46,156,107,.28),-9px 0 0 #4fcf95}
+.sv-line.cut-end{border-bottom:2px solid var(--pink);margin-bottom:-2px}
+.sv-gone:not(:empty){margin-top:10px}
+.sv-gone pre{margin-top:6px;max-height:180px;overflow:auto;padding:10px 12px;border-radius:8px;background:rgba(195,7,63,.14);color:var(--pink);font:12.5px/1.7 var(--mono);white-space:pre-wrap;overflow-wrap:break-word;text-decoration:line-through}
 .sv-dialog{margin:auto;width:min(520px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;background:var(--color-card-bg);color:#fff;border:1px solid var(--line);border-radius:16px;padding:22px 24px;box-shadow:0 24px 60px rgba(0,0,0,.5)}
 .sv-dialog::backdrop{background:rgba(0,0,0,.6)}
 .sv-dialog h2{font-family:var(--disp);font-size:20px;font-weight:700;margin-bottom:16px}

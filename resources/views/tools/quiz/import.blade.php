@@ -306,7 +306,7 @@ Explanation: PSR-4 maps namespaces to file paths."></textarea>
                     @endif
 
                     <div class="flex justify-end gap-2 mt-3.5 pt-3.5 border-t border-border">
-                        <button type="button" wire:click="discardCandidate({{ $i }})"
+                        <button type="button" wire:click="discardCandidate({{ $i }})" wire:confirm="Discard this draft question?"
                                 class="{{ $ghost }} hover:border-red/60 hover:text-red">Discard</button>
                         <button type="button" wire:click="saveCandidate({{ $i }})" wire:loading.attr="disabled"
                                 class="{{ $ghost }} hover:border-green/60 hover:text-[#4fcf95]">Save this one</button>

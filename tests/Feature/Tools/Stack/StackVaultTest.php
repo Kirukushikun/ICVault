@@ -145,6 +145,23 @@ class StackVaultTest extends TestCase
         $this->assertStringStartsWith('2026-02-06', $save('two'));
     }
 
+    public function test_saving_the_same_text_leaves_last_updated_alone(): void
+    {
+        $this->travelTo('2026-12-01 09:00:00');
+        // As an uploaded Windows file was stored before line endings were evened out.
+        $playbook = StackLayer::first()->playbooks()->create(['filename' => 'deploy.md', 'content' => "# Deploy\r\nRun it.\r\n"]);
+
+        $this->travelTo('2026-12-05 09:00:00');
+        foreach (["# Deploy\nRun it.", "# Deploy\r\nRun it.\r\n", "\n# Deploy\nRun it.\n\n"] as $same) {
+            $this->patchJson(route('stack.playbooks.update', $playbook), ['filename' => 'deploy.md', 'content' => $same])->assertOk();
+        }
+        $this->assertSame('2026-12-01', $playbook->fresh()->updated_at->toDateString());
+
+        $this->patchJson(route('stack.playbooks.update', $playbook), ['filename' => 'deploy.md', 'content' => "# Deploy\nRun it twice."])->assertOk();
+        $this->assertSame('2026-12-05', $playbook->fresh()->updated_at->toDateString());
+        $this->assertSame("# Deploy\nRun it twice.", $playbook->fresh()->content);
+    }
+
     public function test_a_duplicate_filename_is_refused_within_a_layer_only(): void
     {
         [$first, $second] = StackLayer::take(2)->get();

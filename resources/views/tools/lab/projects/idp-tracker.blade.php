@@ -622,9 +622,10 @@ async function addSource(id){
     render();
     flash();
     setTimeout(()=>{const b=document.getElementById('nb'+id);if(b)b.classList.add('open');},0);
-  }catch(e){ alert('Could not add source: '+e.message); }
+  }catch(e){ vault.alert(e.message,'Could not add source'); }
 }
 async function delSource(id,sourceId){
+  if(!await vault.confirm({title:'Remove this source?',ok:'Remove',danger:true}))return;
   try{
     await api('DELETE',`${API}/sources/${sourceId}`);
     const a=state.activities.find(a=>a.id===id);
@@ -632,7 +633,7 @@ async function delSource(id,sourceId){
     render();
     flash();
     setTimeout(()=>{const b=document.getElementById('nb'+id);if(b)b.classList.add('open');},0);
-  }catch(e){ alert('Could not delete source: '+e.message); }
+  }catch(e){ vault.alert(e.message,'Could not delete source'); }
 }
 async function setField(id,f,v){
   try{
@@ -643,7 +644,7 @@ async function setField(id,f,v){
     state.history=result.history;
     render();
     flash();
-  }catch(e){ alert('Could not save: '+e.message); }
+  }catch(e){ vault.alert(e.message,'Could not save'); }
 }
 function toggleComp(area){openAreas[area]=!(openAreas[area]===true);render();}
 function toggleNotes(id){document.getElementById('nb'+id).classList.toggle('open');}
@@ -669,7 +670,7 @@ async function saveOrder(){
     await api('PUT',`${API}/order`,{order:state.activities.map(a=>({id:a.id,area:a.area}))});
     flash();
   }catch(e){
-    alert('Could not save the new order: '+e.message);
+    vault.alert(e.message,'Could not save the new order');
     await load();
   }
   render();
@@ -686,19 +687,19 @@ function moveActivity(gi,ai,dir){
   [items[ai],items[to]]=[items[to],items[ai]];
   flattenGroups(groups);saveOrder();
 }
-function renameTopic(gi){
+async function renameTopic(gi){
   const groups=topicGroups(),g=groups[gi];
-  const name=cleanTopicName(prompt('Rename topic',g.area));
+  const name=cleanTopicName(await vault.prompt({title:'Rename topic',value:g.area,ok:'Rename'}));
   if(!name||name===g.area)return;
-  if(groups.some(o=>o!==g&&o.area===name)&&!confirm(`"${name}" already exists — merge these activities into it?`))return;
+  if(groups.some(o=>o!==g&&o.area===name)&&!await vault.confirm({title:`Merge into "${name}"?`,message:'That topic already exists. These activities will move into it.',ok:'Merge'}))return;
   g.items.forEach(a=>a.area=name);
   flattenGroups(topicGroups());saveOrder();
 }
-function changeTopic(id,sel){
+async function changeTopic(id,sel){
   const a=state.activities.find(x=>x.id===id);
   let name=sel.value;
   if(name==='__new__'){
-    name=cleanTopicName(prompt('New topic name'));
+    name=cleanTopicName(await vault.prompt({title:'New topic name',ok:'Create'}));
     if(!name){render();return;}
   }
   if(name===a.area)return;
@@ -764,9 +765,10 @@ document.getElementById('fileUploadInput').addEventListener('change', async e=>{
     render();
     flash();
     setTimeout(()=>{const b=document.getElementById('nb'+id);if(b)b.classList.add('open');},0);
-  }catch(err){ alert('Could not upload file(s): '+err.message); }
+  }catch(err){ vault.alert(err.message,'Could not upload file(s)'); }
 });
 async function deleteAttachment(id,attachmentId){
+  if(!await vault.confirm({title:'Delete this file?',message:"This can't be undone.",ok:'Delete',danger:true}))return;
   try{
     await api('DELETE',`${API}/attachments/${attachmentId}`);
     const a=state.activities.find(a=>a.id===id);
@@ -774,7 +776,7 @@ async function deleteAttachment(id,attachmentId){
     render();
     flash();
     setTimeout(()=>{const b=document.getElementById('nb'+id);if(b)b.classList.add('open');},0);
-  }catch(e){ alert('Could not delete attachment: '+e.message); }
+  }catch(e){ vault.alert(e.message,'Could not delete attachment'); }
 }
 
 // reviews
@@ -793,15 +795,16 @@ async function addReview(){
     document.getElementById('revDate').value='';
     render();
     flash();
-  }catch(e){ alert('Could not save review: '+e.message); }
+  }catch(e){ vault.alert(e.message,'Could not save review'); }
 }
 async function delReview(reviewId){
+  if(!await vault.confirm({title:'Delete this review?',message:"This can't be undone.",ok:'Delete',danger:true}))return;
   try{
     await api('DELETE',`${API}/reviews/${reviewId}`);
     state.reviews=state.reviews.filter(r=>r.id!==reviewId);
     render();
     flash();
-  }catch(e){ alert('Could not delete review: '+e.message); }
+  }catch(e){ vault.alert(e.message,'Could not delete review'); }
 }
 function renderReviews(){
   const host=document.getElementById('reviewList');
@@ -824,7 +827,7 @@ async function importJSON(input){
   const file=input.files[0];
   input.value=''; // so picking the same file again still fires onchange
   if(!file)return;
-  if(!confirm(`Import "${file.name}"? Statuses, notes, target dates and topic order will be replaced by the file's. Missing sources and reviews are added; nothing is deleted. Attached files are not included.`))return;
+  if(!await vault.confirm({title:`Import "${file.name}"?`,message:"Statuses, notes, target dates and topic order will be replaced by the file's. Missing sources and reviews are added; nothing is deleted. Attached files are not included.",ok:'Import'}))return;
   try{
     let data;
     try{ data=JSON.parse(await file.text()); }
@@ -833,16 +836,16 @@ async function importJSON(input){
     await load();
     render();
     flash();
-  }catch(e){ alert('Could not import: '+e.message); }
+  }catch(e){ vault.alert(e.message,'Could not import'); }
 }
 async function resetAll(){
-  if(!confirm('Reset every activity\'s status, notes, and target date back to the original IDP? Sources, attachments, and the review log are kept.'))return;
+  if(!await vault.confirm({title:'Reset to the original IDP?',message:"Every activity's status, notes and target date go back. Sources, attachments and the review log are kept.",ok:'Reset',danger:true}))return;
   try{
     await api('POST',`${API}/reset`);
     await load();
     render();
     flash();
-  }catch(e){ alert('Could not reset: '+e.message); }
+  }catch(e){ vault.alert(e.message,'Could not reset'); }
 }
 
 function openPrint(){

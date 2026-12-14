@@ -102,7 +102,17 @@
         </div>
 
         <form method="POST" action="{{ route('backup.import') }}" enctype="multipart/form-data"
-              x-data="{ name: null, sure: false }" class="py-3.5">
+              x-data="{
+                  name: null,
+                  async restore() {
+                      const yes = await window.vault.confirm({
+                          title: 'Replace everything with this backup?',
+                          message: this.name + '\nWhat is here now is saved as a copy first.',
+                          ok: 'Restore', danger: true,
+                      });
+                      if (yes) this.$root.requestSubmit();
+                  },
+              }" class="py-3.5">
             @csrf
             <div class="flex items-start gap-4">
                 <div class="flex-1">
@@ -111,7 +121,7 @@
                         Replaces what is here with the contents of the file. A copy of the current data is saved first.
                     </div>
                     <input type="file" name="backup" accept=".zip,application/zip" x-ref="file" class="sr-only"
-                           @change="name = $event.target.files[0]?.name ?? null; sure = false" />
+                           @change="name = $event.target.files[0]?.name ?? null" />
                     <div class="flex items-center gap-3.5 mt-3 text-[12px]">
                         <button type="button" @click="$refs.file.click()"
                                 class="font-semibold tracking-[0.06em] uppercase text-text-muted hover:text-white text-[11px]">Choose file</button>
@@ -120,15 +130,8 @@
                     @error('backup') <div class="text-[11px] text-[#ec5c86] mt-2">{{ $message }}</div> @enderror
                 </div>
                 <div class="shrink-0 flex items-center gap-3.5">
-                    <button type="button" x-show="name && ! sure" @click="sure = true"
+                    <button type="button" x-show="name" @click="restore()"
                             class="text-[11.5px] font-bold tracking-[0.08em] uppercase text-red hover:opacity-75">Restore</button>
-                    <template x-if="sure">
-                        <div class="flex items-center gap-3.5">
-                            <span class="text-[11.5px] text-[#ec5c86]">Replace everything?</span>
-                            <button type="submit" class="text-[11.5px] font-bold tracking-[0.08em] uppercase text-red hover:opacity-75">Yes, restore</button>
-                            <button type="button" @click="sure = false" class="text-[11.5px] text-text-muted hover:text-white tracking-[0.06em] uppercase">Cancel</button>
-                        </div>
-                    </template>
                 </div>
             </div>
         </form>
