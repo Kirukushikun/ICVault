@@ -31,7 +31,7 @@
       <label class="sv-btn sv-up">Upload<input type="file" accept=".md,.markdown,text/markdown" multiple></label>
     </div>
     <ul class="sv-files" id="svFiles"></ul>
-    <p class="sv-hint">You can also drop .md files anywhere in this area.</p>
+    <p class="sv-hint">Drag a file up or down to rearrange (on a phone, hold it first). You can also drop .md files anywhere in this area.</p>
   </aside>
   <section id="svView" aria-label="Open playbook"></section>
 </div>
@@ -139,10 +139,15 @@ const reader=f=>`<div class="card sv-doc"><div class="sv-bar"><span>${esc(f.file
   ${!f.content.trim()?'<div class="sv-none">This file is empty.</div>':mode==='raw'?`<pre class="sv-raw">\n${esc(f.content)}</pre>`:`<div class="sv-md">${f.html}</div>`}</div>`;
 const empty='<label class="sv-up sv-drop"><b>No playbooks yet</b><span>Drop .md files here, click to browse, or use “+ New” to write one.</span><input type="file" accept=".md,.markdown,text/markdown" multiple></label>';
 
+// Drawn apart from the viewer, so rearranging never disturbs an open editor.
+const renderList=()=>{
+  root.dataset.stage=JSON.stringify(stage);
+  list.classList.toggle('can-move',files.length>1);
+  list.innerHTML=files.map((x,i)=>`<li data-id="${x.id}"><button type="button" data-f="${i}" aria-current="${i===cur&&mode!=='new'}">${esc(x.filename)}<small>${updated(x)}</small></button></li>`).join('');
+};
 const render=()=>{
   const f=files[cur];
-  root.dataset.stage=JSON.stringify(stage);
-  list.innerHTML=files.map((x,i)=>`<li><button type="button" data-f="${i}" aria-current="${i===cur&&mode!=='new'}">${esc(x.filename)}<small>${updated(x)}</small></button></li>`).join('');
+  renderList();
   view.innerHTML=mode==='new'?editor():!f?empty:mode==='edit'?editor(f):reader(f);
   if(mode==='edit'&&f)mark();
   // Keeps the open file in the address, so it can be bookmarked or reloaded.
@@ -150,8 +155,91 @@ const render=()=>{
 };
 const show=(i,m='preview')=>{cur=i;mode=m;render()};
 
+/* ---------- rearranging ---------- */
+// Drag a file up or down. A mouse drags straight away; a finger holds for a moment
+// first, so a swipe still scrolls the list. Alt + ↑/↓ does the same from the keyboard.
+let saving=Promise.resolve();
+/** Makes a change to the list, then slides each file from where it was to where it is now. */
+function glide(change){
+  const was=new Map([...list.children].map(li=>[li.dataset.id,li.getBoundingClientRect().top]));
+  change();
+  for(const li of list.children){
+    li.getAnimations().forEach(a=>a.cancel());
+    const by=was.get(li.dataset.id)-li.getBoundingClientRect().top;
+    if(by)li.animate([{transform:`translateY(${by}px)`},{transform:'none'}],{duration:180,easing:'ease-out'});
+  }
+}
+function arrange(ids){
+  const open=files[cur],before=files.map(f=>f.id);
+  if(ids.join()===before.join()){glide(renderList);return}
+  const put=order=>{const keep=files[cur];files.sort((a,b)=>order.indexOf(a.id)-order.indexOf(b.id));cur=Math.max(0,files.indexOf(keep));glide(renderList)};
+  put(ids);
+  // One save at a time, so quick moves reach the server in the order they were made.
+  saving=saving.then(()=>api('PATCH',`/layers/${stage.id}/playbooks/order`,{ids}))
+    .then(()=>toast('✓ Order saved'))
+    .catch(err=>{put(before);vault.alert(err.message,'Could not rearrange')});
+}
+const orderShown=()=>[...list.children].map(li=>+li.dataset.id);
+let dragged=false,held=false;
+// Once a finger has picked a file up, moving it must not scroll the page.
+list.addEventListener('touchmove',e=>{if(held)e.preventDefault()},{passive:false});
+list.addEventListener('contextmenu',e=>{if(files.length>1)e.preventDefault()});
+list.addEventListener('pointerdown',e=>{
+  const li=e.target.closest('li');
+  dragged=false;
+  if(!li||e.button!==0||files.length<2)return;
+  const touch=e.pointerType!=='mouse',from=e.clientY,drag=new AbortController(),on={signal:drag.signal};
+  let y=from,frame=0,hold=0;
+  const place=()=>{
+    const at=y-list.getBoundingClientRect().top+list.scrollTop;
+    const next=[...list.children].find(o=>o!==li&&at<o.offsetTop+o.offsetHeight/2)??null;
+    if(next!==li.nextElementSibling)glide(()=>list.insertBefore(li,next));
+  };
+  // Holding a file at the top or bottom edge scrolls a long list.
+  const scroll=()=>{
+    const r=list.getBoundingClientRect(),step=y<r.top+28?-6:y>r.bottom-28?6:0;
+    if(step){list.scrollTop+=step;place()}
+    frame=requestAnimationFrame(scroll);
+  };
+  const lift=()=>{dragged=true;li.classList.add('moving');list.classList.add('sorting');scroll()};
+  const end=keep=>{
+    drag.abort();cancelAnimationFrame(frame);clearTimeout(hold);held=false;
+    if(!dragged)return;
+    li.classList.remove('moving');list.classList.remove('sorting');
+    if(keep)arrange(orderShown());else glide(renderList);
+  };
+  if(touch)hold=setTimeout(()=>{held=true;lift()},300);
+  window.addEventListener('pointermove',m=>{
+    y=m.clientY;
+    if(!dragged){
+      if(Math.abs(y-from)<(touch?10:5))return;
+      // A finger that moves before the hold is up is scrolling.
+      if(touch){end(false);return}
+      lift();
+    }
+    place();
+  },on);
+  window.addEventListener('pointerup',()=>end(true),on);
+  window.addEventListener('pointercancel',()=>end(false),on);
+  window.addEventListener('keydown',k=>{if(k.key==='Escape')end(false)},on);
+});
+list.addEventListener('keydown',e=>{
+  const li=e.target.closest('li'),step={ArrowUp:-1,ArrowDown:1}[e.key];
+  if(!li||!step||!e.altKey)return;
+  e.preventDefault();
+  const ids=orderShown(),at=ids.indexOf(+li.dataset.id),to=at+step;
+  if(to<0||to>=ids.length)return;
+  [ids[at],ids[to]]=[ids[to],ids[at]];
+  arrange(ids);
+  list.querySelector(`[data-id="${li.dataset.id}"] button`).focus();
+});
+
 /* ---------- actions ---------- */
-list.addEventListener('click',async e=>{const t=e.target.closest('[data-f]');if(t&&await mayLeave())show(+t.dataset.f)});
+list.addEventListener('click',async e=>{
+  const t=e.target.closest('[data-f]');
+  if(dragged){dragged=false;return}
+  if(t&&!e.target.closest('.sv-grip')&&await mayLeave())show(+t.dataset.f);
+});
 $('svNew').onclick=async()=>{if(await mayLeave()){show(cur,'new');$('svName').focus()}};
 view.addEventListener('input',e=>{if(e.target.id==='svText'||e.target.id==='svName')mark()});
 view.addEventListener('scroll',e=>{if(e.target.id==='svText')$('svMarks').scrollTop=e.target.scrollTop},true);

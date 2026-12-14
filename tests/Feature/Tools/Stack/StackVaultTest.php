@@ -174,6 +174,39 @@ class StackVaultTest extends TestCase
         $this->assertSame('original', $first->playbooks()->first()->content);
     }
 
+    public function test_playbooks_can_be_rearranged(): void
+    {
+        $layer = StackLayer::firstOrFail();
+        $add = fn (string $name) => $this->postJson(route('stack.playbooks.store', $layer), ['filename' => $name, 'content' => $name])->json('id');
+        $this->travelTo('2026-12-01');
+        [$a, $b, $c] = [$add('a'), $add('b'), $add('c')];
+        $listed = fn () => $layer->playbooks()->pluck('id')->all();
+        $this->assertSame([$a, $b, $c], $listed());
+
+        $this->travelTo('2026-12-05');
+        $this->patchJson(route('stack.playbooks.order', $layer), ['ids' => [$c, $a, $b]])->assertNoContent();
+
+        $this->assertSame([$c, $a, $b], $listed());
+        $this->assertSame('2026-12-01', StackPlaybook::find($c)->updated_at->toDateString());
+
+        $d = $add('d');
+        $this->assertSame([$c, $a, $b, $d], $listed());
+    }
+
+    public function test_an_order_must_list_exactly_the_layers_playbooks(): void
+    {
+        [$layer, $other] = StackLayer::stages()->take(2)->get();
+        $mine = $layer->playbooks()->create(['filename' => 'a.md', 'content' => 'a']);
+        $second = $layer->playbooks()->create(['filename' => 'b.md', 'content' => 'b']);
+        $theirs = $other->playbooks()->create(['filename' => 'a.md', 'content' => 'a']);
+
+        foreach ([[$second->id], [$second->id, $theirs->id], [$second->id, $second->id]] as $ids) {
+            $this->patchJson(route('stack.playbooks.order', $layer), ['ids' => $ids])->assertUnprocessable();
+        }
+
+        $this->assertSame([$mine->id, $second->id], $layer->playbooks()->pluck('id')->all());
+    }
+
     public function test_html_and_unsafe_links_in_a_playbook_are_not_rendered(): void
     {
         $html = $this->postJson(route('stack.playbooks.store', StackLayer::firstOrFail()), [

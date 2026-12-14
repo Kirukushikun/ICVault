@@ -61,7 +61,7 @@ class StackLayer extends Model
 
     public function playbooks(): HasMany
     {
-        return $this->hasMany(StackPlaybook::class)->orderBy('id');
+        return $this->hasMany(StackPlaybook::class)->orderBy('position')->orderBy('id');
     }
 
     /** @return array<string, mixed> */

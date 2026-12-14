@@ -75,6 +75,7 @@ Route::middleware('auth')->group(function () {
         Route::patch('/layers/{layer}', [StackController::class, 'updateLayer'])->name('layers.update');
         Route::delete('/layers/{layer}', [StackController::class, 'destroyLayer'])->name('layers.destroy');
         Route::post('/layers/{layer}/playbooks', [StackController::class, 'storePlaybook'])->name('playbooks.store');
+        Route::patch('/layers/{layer}/playbooks/order', [StackController::class, 'orderPlaybooks'])->name('playbooks.order');
         Route::patch('/playbooks/{playbook}', [StackController::class, 'updatePlaybook'])->name('playbooks.update');
         Route::delete('/playbooks/{playbook}', [StackController::class, 'destroyPlaybook'])->name('playbooks.destroy');
     });

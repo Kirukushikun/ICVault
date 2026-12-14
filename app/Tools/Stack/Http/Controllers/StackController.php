@@ -52,7 +52,13 @@ final class StackController
 
     public function storePlaybook(Request $request, StackLayer $layer)
     {
-        $playbook = $layer->playbooks()->create($this->validatePlaybook($request, $layer));
+        $data = $this->validatePlaybook($request, $layer);
+
+        // New files go to the bottom of the list.
+        $playbook = $layer->playbooks()->create([
+            ...$data,
+            'position' => $layer->playbooks()->reorder()->max('position') + 1,
+        ]);
 
         return response()->json($playbook->payload());
     }
@@ -68,6 +74,32 @@ final class StackController
         }
 
         return response()->json($playbook->payload());
+    }
+
+    public function orderPlaybooks(Request $request, StackLayer $layer)
+    {
+        $ids = $request->validate([
+            'ids' => ['required', 'array'],
+            'ids.*' => ['required', 'integer', 'distinct'],
+        ])['ids'];
+
+        // Only a complete list of this layer's files makes sense as an order.
+        $owned = $layer->playbooks()->pluck('id')->all();
+
+        if (count($ids) !== count($owned) || array_diff($owned, $ids)) {
+            throw ValidationException::withMessages([
+                'ids' => 'The list of playbooks has changed. Reload the page and try again.',
+            ]);
+        }
+
+        // The base query leaves updated_at alone: moving a file doesn't change it.
+        DB::transaction(function () use ($ids) {
+            foreach ($ids as $position => $id) {
+                StackPlaybook::whereKey($id)->toBase()->update(['position' => $position]);
+            }
+        });
+
+        return response()->noContent();
     }
 
     public function destroyPlaybook(StackPlaybook $playbook)

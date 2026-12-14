@@ -94,10 +94,14 @@ a.sv-art .sv-m-curve{stroke-dasharray:1 1}
 .sv-tools{display:flex;gap:8px;margin:12px 0 14px}
 .sv-tools>*{flex:1;text-align:center}
 .sv-files{display:grid;gap:2px;max-height:52vh;overflow-y:auto}
-.sv-files button{display:block;width:100%;padding:9px 12px;border-left:2px solid var(--line);text-align:left;font-size:12.5px;font-weight:500;color:var(--mute);overflow-wrap:anywhere;transition:color .15s,border-color .15s}
+.sv-files button{display:block;width:100%;padding:9px 12px;border-left:2px solid var(--line);text-align:left;font-size:12.5px;font-weight:500;color:var(--mute);overflow-wrap:anywhere;transition:color .15s,border-color .15s,background-color .15s}
 .sv-files small{display:block;margin-top:2px;font-size:10.5px;font-weight:400;color:var(--mute)}
 .sv-files button:hover{color:#fff}
 .sv-files button[aria-current=true]{border-color:var(--color-red);background:var(--field);color:#fff;font-weight:600}
+.sv-files{position:relative}
+.sv-files.can-move button{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.sv-files.sorting,.sv-files.sorting *{cursor:grabbing}
+.sv-files .moving button{background:rgba(255,255,255,.1);border-color:var(--color-red);color:#fff}
 .sv-hint{margin-top:14px;font-size:11.5px;line-height:1.5;color:var(--mute)}
 .sv-files:empty+.sv-hint{display:none}
 .sv-up{cursor:pointer}
