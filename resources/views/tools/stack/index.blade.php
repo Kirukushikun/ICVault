@@ -9,12 +9,12 @@
   </div>
 </div>
 
-{{-- The journey: stages zigzag down the column. Planning is 00, centred as the start, so the layers count from 01 on the left. --}}
+{{-- The journey: stages zigzag down the column, starting on the left with Planning as 00. --}}
 @foreach ($stages as $stage)
   @unless ($loop->first)
-    <svg class="sv-trail" viewBox="0 0 984 64" aria-hidden="true">@if ($loop->index === 1)<path d="M492 2C492 46 104 2 104 50"/>@else<path d="M302 6C540 26 880 -24 880 48" @if ($loop->index % 2) transform="matrix(-1 0 0 1 984 0)" @endif/>@endif</svg>
+    <svg class="sv-trail" viewBox="0 0 984 64" aria-hidden="true"><path d="M302 6C540 26 880 -24 880 48" @if ($loop->index % 2 === 0) transform="matrix(-1 0 0 1 984 0)" @endif/></svg>
   @endunless
-  <section class="sv-stage {{ $loop->first ? 'is-center' : ($loop->index % 2 ? 'is-left' : 'is-right') }}">
+  <section class="sv-stage {{ $loop->index % 2 ? 'is-right' : 'is-left' }}">
     <a href="{{ route('stack.show', $stage) }}" wire:navigate class="sv-art" tabindex="-1" aria-hidden="true">@include('tools.stack.art.'.$stage->icon)</a>
     <div class="sv-copy">
       <div class="sv-no">{{ sprintf('%02d', $loop->index) }}</div>

@@ -36,15 +36,31 @@ class StackVaultTest extends TestCase
         return array_column($this->getJson(route('stack.state'))->json('layers'), 'name');
     }
 
-    public function test_migrating_provides_planning_and_nine_empty_layers_in_depth_order(): void
+    public function test_migrating_provides_planning_and_eight_empty_layers_in_depth_order(): void
     {
         $this->get(route('stack.index'))->assertOk()->assertSee('My Stack, Surface to Metal');
 
         $names = $this->names();
-        $this->assertCount(10, $names);
+        $this->assertCount(9, $names);
+        $this->assertNotContains('State & data', $names);
         $this->assertSame('Planning', $names[0]);
-        $this->assertSame('Observability', $names[9]);
-        $this->assertSame('10 layers · 0 playbooks', app(StackTool::class)->summary());
+        $this->assertSame('Observability', $names[8]);
+        $this->assertSame('9 layers · 0 playbooks', app(StackTool::class)->summary());
+    }
+
+    public function test_a_state_stage_holding_playbooks_is_not_removed(): void
+    {
+        $layer = StackLayer::create(['position' => 3, 'name' => 'State & data', 'zone' => 'client', 'icon' => 'state', 'accent' => '#b98900', 'status' => 'stable']);
+        $layer->playbooks()->create(['filename' => 'state.md', 'content' => 'Keep me']);
+        $migration = require database_path('migrations/2026_12_14_100000_remove_state_and_data_stack_layer.php');
+
+        $migration->up();
+        $this->assertSame(1, $layer->playbooks()->count());
+
+        $layer->playbooks()->delete();
+        $migration->up();
+        $this->assertModelMissing($layer);
+        $this->assertSame(range(0, 8), StackLayer::stages()->pluck('position')->all());
     }
 
     public function test_technologies_show_as_logos_or_as_names_when_there_is_no_logo(): void
@@ -222,9 +238,9 @@ class StackVaultTest extends TestCase
         $id = $this->postJson(route('stack.layers.store'), $this->layerInput(['position' => 2]))->assertOk()->json('id');
         $this->assertSame(['Planning', 'Queues', 'Frontend'], array_slice($this->names(), 0, 3));
 
-        $this->patchJson(route('stack.layers.update', $id), $this->layerInput(['position' => 11]))->assertOk();
-        $this->assertSame('Queues', $this->names()[10]);
-        $this->assertSame(range(0, 10), StackLayer::orderBy('position')->pluck('position')->all());
+        $this->patchJson(route('stack.layers.update', $id), $this->layerInput(['position' => 10]))->assertOk();
+        $this->assertSame('Queues', $this->names()[9]);
+        $this->assertSame(range(0, 9), StackLayer::orderBy('position')->pluck('position')->all());
     }
 
     public function test_an_invalid_layer_is_rejected(): void

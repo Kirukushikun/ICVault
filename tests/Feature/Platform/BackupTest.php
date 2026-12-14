@@ -106,7 +106,7 @@ class BackupTest extends TestCase
         $this->assertSame('What is a closure?', $restored->prompt);
         $this->assertSame(['a', 'b'], $restored->options_json);
         $this->assertSame('Laravel', $restored->category->name);
-        $this->assertSame(10, StackLayer::count());
+        $this->assertSame(9, StackLayer::count());
         $this->assertSame('# Deploy', StackPlaybook::firstOrFail()->content);
 
         $this->assertSame('my notes', Storage::disk('local')->get('idp/1/notes.txt'));
@@ -150,7 +150,7 @@ class BackupTest extends TestCase
         $this->post(route('backup.import'), ['backup' => $file])->assertSessionHas('backup.restored');
 
         $this->assertSame(0, Question::count());
-        $this->assertSame(10, StackLayer::count());
+        $this->assertSame(9, StackLayer::count());
     }
 
     public function test_a_failed_restore_changes_nothing(): void

@@ -12,13 +12,12 @@
 .sv-trail{display:block;width:100%;overflow:visible;pointer-events:none;fill:none;stroke:rgba(255,255,255,.28);stroke-width:3;stroke-dasharray:2 12;stroke-linecap:round}
 .sv-stage{display:flex;align-items:center;gap:44px}
 .sv-stage.is-right{flex-direction:row-reverse;text-align:right}
-.sv-stage.is-center{flex-direction:column;gap:20px;margin-bottom:22px;text-align:center}
 .sv-art{flex:none;width:24%}
 .sv-art svg{display:block;width:100%;height:auto;transition:transform .2s}
 a.sv-art:hover svg{transform:translateY(-5px)}
-/* journey drawings: one short move each, then a rest. Planning and the right-hand stages start half a loop later, so neighbours take turns.
+/* journey drawings: one short move each, then a rest. the right-hand stages start half a loop later, so neighbours take turns.
    Only on the journey: the stage page is for working in. */
-.sv-stage:is(.is-right,.is-center){--late:4s}
+.sv-stage.is-right{--late:4s}
 a.sv-art [class^=sv-m-]{animation:8s ease-in-out calc(var(--late,0s) + var(--i,0)*.2s) infinite}
 a.sv-art .sv-m-pointer{animation-name:sv-pointer}
 a.sv-art .sv-m-press{animation-name:sv-press}
@@ -62,7 +61,6 @@ a.sv-art .sv-m-curve{stroke-dasharray:1 1}
 .sv-copy h2 a:hover{color:var(--pink)}
 .sv-copy p{margin-top:6px;max-width:340px;font-size:13px;line-height:1.6;text-wrap:balance;color:var(--mute)}
 .sv-stage.is-right p{margin-left:auto}
-.sv-stage.is-center :is(p,.sv-badges){margin-inline:auto}
 .sv-badges{display:flex;flex-wrap:wrap;align-items:center;gap:8px;max-width:340px;margin-top:14px}
 .sv-badges li{padding:4px 11px;border:1px solid var(--line-2);border-radius:999px;background:var(--field);font-size:11.5px;font-weight:500;line-height:1.4;color:var(--text);overflow-wrap:anywhere}
 .sv-badges .sv-logo{display:grid;place-items:center;width:40px;height:40px;padding:0;border-color:var(--line);border-radius:11px;transition:transform .15s,border-color .15s}
@@ -71,13 +69,14 @@ a.sv-art .sv-m-curve{stroke-dasharray:1 1}
 .sv-badges .sv-named{display:flex;align-items:center;gap:7px}
 .sv-named svg{flex:none;width:14px;height:14px}
 .sv-stage.is-right .sv-badges{justify-content:flex-end;margin-left:auto}
-.sv-stage.is-center .sv-badges{justify-content:center}
 .sv-open{display:inline-block;margin-top:14px;font-size:12.5px;font-weight:600;color:var(--pink)}
 .sv-open:hover{text-decoration:underline;text-underline-offset:3px}
 
-/* stage page: the drawing is always on the left, facing its text. Flipping would also reverse ticks, code and columns, so .sv-keep turns those back. */
-.sv-head .sv-faces-left{transform:scaleX(-1)}
-.sv-head .sv-faces-left .sv-keep{transform:scaleX(-1);transform-box:fill-box;transform-origin:center}
+/* Every drawing faces its text: rightwards on the left (and on the stage page), leftwards on the right.
+   Flipping would also reverse ticks, code and columns, so .sv-keep turns those back.
+   `scale` rather than `transform`, so the hover lift and the animations still apply. */
+:is(.sv-head,.sv-stage.is-left) .sv-faces-left,.sv-stage.is-right .sv-art svg:not(.sv-faces-left){scale:-1 1}
+:is(.sv-head,.sv-stage.is-left) .sv-faces-left .sv-keep,.sv-stage.is-right .sv-art svg:not(.sv-faces-left) .sv-keep{scale:-1 1;transform-box:fill-box;transform-origin:center}
 .sv-back{display:inline-block;margin-bottom:22px;font-size:12px;font-weight:600;color:var(--mute)}
 .sv-back:hover{color:#fff}
 .sv-head{display:flex;align-items:center;gap:36px;margin-bottom:34px}

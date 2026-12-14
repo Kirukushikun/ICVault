@@ -18,7 +18,7 @@
     <rect x="262" y="314" width="190" height="150" stroke-dasharray="1 19" fill="none"/>
   </g>
   <!-- pointer on the button -->
-  <g class="sv-m-pointer"><path d="M0 0V132L32 104 55 156 84 143 60 92 103 89Z" transform="translate(606 426)"/></g>
+  <g class="sv-m-pointer"><g class="sv-keep"><path d="M0 0V132L32 104 55 156 84 143 60 92 103 89Z" transform="translate(606 426)"/></g></g>
   <!-- the lifted card -->
   <g class="sv-m-card">
   <path d="M1070 459L880 511L856 499L1046 447Z"/>
