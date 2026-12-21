@@ -376,4 +376,9 @@
             @endif
         </section>
     @endif
+
+    {{-- Only on the shelf: with a book open or a search running, the page is for reading. --}}
+    @unless ($reading)
+        @livewire(\App\Tools\Quiz\Livewire\CategoryManager::class)
+    @endunless
 </div>

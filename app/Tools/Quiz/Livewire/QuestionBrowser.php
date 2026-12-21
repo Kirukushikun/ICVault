@@ -6,6 +6,7 @@ use App\Tools\Quiz\Enums\Difficulty;
 use App\Tools\Quiz\Models\Category;
 use App\Tools\Quiz\Models\Question;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
@@ -176,6 +177,10 @@ class QuestionBrowser extends Component
 
         $this->dispatch('toast', message: 'Question deleted.');
     }
+
+    /** The shelf redraws when a category is added or deleted below it. */
+    #[On('quiz-pool-changed')]
+    public function refreshShelf(): void {}
 
     public function render()
     {

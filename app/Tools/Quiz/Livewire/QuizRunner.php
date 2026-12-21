@@ -2,12 +2,12 @@
 
 namespace App\Tools\Quiz\Livewire;
 
+use App\Platform\Settings\Settings;
 use App\Tools\Quiz\Enums\Difficulty;
 use App\Tools\Quiz\Enums\QuestionType;
 use App\Tools\Quiz\Models\Attempt;
 use App\Tools\Quiz\Models\Category;
 use App\Tools\Quiz\Models\Question;
-use App\Tools\Quiz\Models\QuizPreference;
 use App\Tools\Quiz\Models\QuizSession as QuizSessionModel;
 use App\Tools\Quiz\Services\MasteryService;
 use Livewire\Attributes\Layout;
@@ -70,19 +70,19 @@ class QuizRunner extends Component
         'code' => ['icon' => '</>', 'name' => 'Write the Code', 'desc' => 'Open-ended. No hints, no options — write it from scratch.', 'kindLabel' => 'Open-ended'],
     ];
 
-    public function mount(): void
+    public function mount(Settings $settings): void
     {
-        $pref = QuizPreference::current();
+        $pref = $settings->all('quiz');
 
-        $this->quizSessionId = QuizSessionModel::today($pref->daily_quota)->id;
-        $this->shuffleOrder = $pref->shuffle_order;
-        $this->showDifficulty = $pref->show_difficulty;
-        $this->autoReveal = $pref->auto_reveal;
-        $this->timedMode = $pref->timed_mode;
+        $this->quizSessionId = QuizSessionModel::today($pref['daily_quota'])->id;
+        $this->shuffleOrder = $pref['shuffle_order'];
+        $this->showDifficulty = $pref['show_difficulty'];
+        $this->autoReveal = $pref['auto_reveal'];
+        $this->timedMode = $pref['timed_mode'];
 
         // Preselected, not forced — the reader still has to hit Start, so a
         // stale/removed default never locks them out of picking another mode.
-        $this->mode = array_key_exists($pref->default_mode, self::MODE_META) ? $pref->default_mode : null;
+        $this->mode = array_key_exists($pref['default_mode'], self::MODE_META) ? $pref['default_mode'] : null;
     }
 
     /** @return array<int, array<string, mixed>> */

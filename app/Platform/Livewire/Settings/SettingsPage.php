@@ -2,86 +2,64 @@
 
 namespace App\Platform\Livewire\Settings;
 
-use App\Platform\Backup\BackupService;
-use App\Platform\Support\Tool;
-use App\Platform\Support\ToolRegistry;
-use Illuminate\Validation\Rule;
+use App\Platform\Settings\Settings;
+use App\Platform\Settings\SettingsRegistry;
+use App\Platform\Settings\SettingsSection;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
- * Platform-level settings: the account itself, plus a jumping-off point to each
- * installed tool's own settings. Anything tool-specific belongs to that tool,
- * so nothing here touches a tool's tables.
+ * The one place for settings: a menu of sections and the open one beside it.
+ * Sections come from SettingsRegistry, so a new tool or app shows up here by
+ * declaring its settings in config/tools.php.
  */
 #[Layout('layouts.app', ['title' => 'ICVault — Settings'])]
 class SettingsPage extends Component
 {
-    public string $name = '';
+    #[Locked]
+    public string $section = 'account';
 
-    public string $email = '';
+    /** @var array<string, mixed> The open section's fields, by key. */
+    public array $values = [];
 
-    public string $password = '';
-
-    public bool $editing = false;
-
-    public function mount(): void
+    public function mount(?string $section = null): void
     {
-        $this->fillFromUser();
+        $this->section = $section ?? 'account';
+        $this->load();
     }
 
-    public function startEdit(): void
+    /** Saves a field the moment it changes — there is no separate "Save" step. */
+    public function updatedValues(mixed $value, string $key): void
     {
-        $this->editing = true;
-    }
+        $field = $this->open()->fields[$key] ?? null;
+        $value = $field?->normalise($value);
 
-    public function cancelEdit(): void
-    {
-        $this->resetErrorBag();
-        $this->fillFromUser();
-        $this->editing = false;
-    }
-
-    public function save(): void
-    {
-        $user = auth()->user();
-
-        $validated = $this->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
-            // Blank means "leave the current password alone".
-            'password' => ['nullable', 'string', 'min:8'],
-        ]);
-
-        $user->name = $validated['name'];
-        $user->email = $validated['email'];
-
-        if (filled($validated['password'])) {
-            $user->password = $validated['password'];
+        if ($field?->accepts($value)) {
+            app(Settings::class)->set($this->section, $key, $value);
+            $this->dispatch('toast', message: '✓ Setting saved');
         }
 
-        $user->save();
-
-        $this->password = '';
-        $this->editing = false;
-
-        $this->dispatch('toast', message: 'Account updated.');
+        // Whatever wasn't accepted goes back to what is saved.
+        $this->load();
     }
 
-    private function fillFromUser(): void
+    private function load(): void
     {
-        $user = auth()->user();
-
-        $this->name = $user->name;
-        $this->email = $user->email;
-        $this->password = '';
+        $this->values = array_intersect_key(app(Settings::class)->all($this->section), $this->open()->fields);
     }
 
-    public function render(ToolRegistry $registry, BackupService $backups)
+    private function open(): SettingsSection
+    {
+        return app(SettingsRegistry::class)->find($this->section) ?? abort(404);
+    }
+
+    public function render(SettingsRegistry $registry)
     {
         return view('platform.settings.settings-page', [
-            'backupTools' => $backups->tools(),
-            'toolsWithSettings' => $registry->enabled()->filter(fn (Tool $tool) => $tool->hasSettings()),
+            'open' => $this->open(),
+            'general' => $registry->general(),
+            'tools' => $registry->tools(),
         ]);
     }
 }

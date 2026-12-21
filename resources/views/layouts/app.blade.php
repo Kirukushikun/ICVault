@@ -49,7 +49,7 @@
                     </a>
 
                     {{-- A tool's own pages, revealed only while that tool is open. --}}
-                    @if ($tool->isCurrent() && $tool->hasNav())
+                    @if ($tool->isCurrent() && ($tool->hasNav() || $tool->hasSettings()))
                         <div class="flex flex-col gap-0.5 ml-3 pl-3 border-l border-border
                                     max-[820px]:flex-row max-[820px]:ml-0 max-[820px]:pl-0 max-[820px]:border-l-0">
                             @foreach ($tool->navItems as $item)
@@ -60,6 +60,11 @@
                                     </span> {{ $item->label }}
                                 </a>
                             @endforeach
+                            @if ($tool->hasSettings())
+                                <a href="{{ $tool->settingsUrl() }}" wire:navigate class="nav-item py-1.5 text-[12px]">
+                                    <span class="w-3.5 flex justify-center opacity-80"><x-lucide-settings class="w-[13px] h-[13px]" /></span> Settings
+                                </a>
+                            @endif
                         </div>
                     @endif
                 @endforeach

@@ -342,4 +342,6 @@ Explanation: PSR-4 maps namespaces to file paths."></textarea>
             </div>
         </div>
     </div>
+
+    @livewire(\App\Tools\Quiz\Livewire\PoolTransfer::class)
 </div>

@@ -66,7 +66,7 @@
         </div>
     @else
         <div class="card p-6 text-text-muted text-sm text-center">
-            No categories yet — add one from Settings, or import some questions.
+            No categories yet — add one in the Library, or import some questions.
         </div>
     @endif
 </div>

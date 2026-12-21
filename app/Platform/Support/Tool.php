@@ -3,6 +3,7 @@
 namespace App\Platform\Support;
 
 use App\Platform\Contracts\ProvidesToolSummary;
+use App\Platform\Settings\SettingsSection;
 
 /**
  * A single entry from config/tools.php. Tools are described as plain data so
@@ -22,13 +23,16 @@ final readonly class Tool
         public string $status,
         public bool $enabled,
         public ?string $summaryProvider,
-        public ?string $settingsRoute,
         /** @var array<int, NavItem> */
         public array $navItems,
         /** @var array<int, string> Tables to back up, parents before the tables that reference them. */
         public array $backupTables = [],
         /** @var array<string, array{disk: string, path: string}> Backed-up tables whose rows point at a stored file. */
         public array $backupFiles = [],
+        /** @var class-string|null Rewrites backups made before this tool's tables changed. */
+        public ?string $backupUpgrade = null,
+        /** @var array<string, mixed> Declared fields, panel and apps; read through settingsSections(). */
+        private array $settings = [],
     ) {}
 
     /** @param array<string, mixed> $config */
@@ -45,13 +49,14 @@ final readonly class Tool
             status: $config['status'] ?? 'active',
             enabled: $config['enabled'] ?? true,
             summaryProvider: $config['summary'] ?? null,
-            settingsRoute: $config['settings_route'] ?? null,
             navItems: array_map(
                 fn (array $item) => NavItem::fromConfig($item),
                 $config['nav'] ?? []
             ),
             backupTables: $config['backup']['tables'] ?? [],
             backupFiles: $config['backup']['files'] ?? [],
+            backupUpgrade: $config['backup']['upgrade'] ?? null,
+            settings: $config['settings'] ?? [],
         );
     }
 
@@ -61,15 +66,33 @@ final readonly class Tool
         return $this->navItems !== [];
     }
 
-    /** Whether this tool owns a settings page of its own. */
-    public function hasSettings(): bool
+    /**
+     * Its sections on the Settings page: the tool's own, then one per app
+     * inside it. Those with nothing to set are left out.
+     *
+     * @return array<int, SettingsSection>
+     */
+    public function settingsSections(): array
     {
-        return $this->settingsRoute !== null;
+        $look = ['name' => $this->name, 'icon' => $this->icon, 'accent' => $this->accent];
+        $sections = [SettingsSection::fromConfig($this->key, $this->settings + $look)];
+
+        foreach ($this->settings['apps'] ?? [] as $app => $config) {
+            $sections[] = SettingsSection::fromConfig($this->key.'.'.$app, $config + $look);
+        }
+
+        return array_values(array_filter($sections, fn (SettingsSection $section) => $section->hasContent()));
     }
 
+    public function hasSettings(): bool
+    {
+        return $this->settingsSections() !== [];
+    }
+
+    /** Where this tool's settings open, or null when it has none. */
     public function settingsUrl(): ?string
     {
-        return $this->settingsRoute === null ? null : route($this->settingsRoute);
+        return ($this->settingsSections()[0] ?? null)?->url();
     }
 
     public function url(): string

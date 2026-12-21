@@ -1,7 +1,9 @@
 <?php
 
 use App\Tools\Lab\LabTool;
+use App\Tools\Quiz\Livewire\QuizDangerZone;
 use App\Tools\Quiz\QuizTool;
+use App\Tools\Quiz\Services\QuizBackupUpgrade;
 use App\Tools\Stack\StackTool;
 use App\Tools\Visualizer\VisualizerTool;
 
@@ -27,6 +29,15 @@ use App\Tools\Visualizer\VisualizerTool;
 | keys point to), and `files` for any table whose rows point at a file on a
 | disk, naming the disk and path columns.
 |
+| A tool with something to set lists it under `settings`, and it gets a section
+| on the Settings page:
+|   fields  The page draws these and saves each change at once. `type` is
+|           toggle, number (min, max) or choice (options). Read a value with
+|           app(Settings::class)->get('<tool>', '<field>').
+|   panel   A Livewire component shown under the fields, for anything else.
+|   apps    Apps inside the tool, each with its own name, fields and panel.
+|           Their values are read under '<tool>.<app>'.
+|
 */
 
 return [
@@ -38,16 +49,68 @@ return [
         'accent' => '#C3073F',
         'route' => 'quiz.dashboard',
         'route_pattern' => 'quiz.*',
-        'settings_route' => 'quiz.settings',
         'status' => 'active',
         'enabled' => true,
         'summary' => QuizTool::class,
 
         'backup' => [
             'tables' => [
-                'categories', 'quiz_preferences', 'quiz_sessions', 'import_batches',
+                'categories', 'quiz_sessions', 'import_batches',
                 'questions', 'attempts', 'tips',
             ],
+            'upgrade' => QuizBackupUpgrade::class,
+        ],
+
+        'settings' => [
+            'description' => 'How your drills run. Changes save as you make them.',
+            'fields' => [
+                'default_mode' => [
+                    'type' => 'choice',
+                    'label' => 'Default Mode',
+                    'help' => 'Which mode is preselected when you open a session',
+                    'icon' => 'arrow-left-right',
+                    'options' => ['shuffle' => 'Shuffle', 'mc' => 'Multiple Choice', 'fill' => 'Fill in the Blank', 'code' => 'Write the Code'],
+                    'default' => 'shuffle',
+                ],
+                'daily_quota' => [
+                    'type' => 'number',
+                    'label' => 'Daily Quota',
+                    'help' => "Number of questions to complete each day — applies from tomorrow's session onward",
+                    'icon' => 'clipboard-list',
+                    'min' => 1,
+                    'max' => 30,
+                    'default' => 8,
+                ],
+                'auto_reveal' => [
+                    'type' => 'toggle',
+                    'label' => 'Auto-reveal Answers',
+                    'help' => 'Show the correct answer immediately on submit, instead of requiring a separate "Reveal" step',
+                    'icon' => 'lightbulb',
+                    'default' => true,
+                ],
+                'shuffle_order' => [
+                    'type' => 'toggle',
+                    'label' => 'Shuffle Question Order',
+                    'help' => 'Randomize the sequence instead of serving oldest-first',
+                    'icon' => 'dices',
+                    'default' => true,
+                ],
+                'show_difficulty' => [
+                    'type' => 'toggle',
+                    'label' => 'Show Difficulty Badge',
+                    'help' => 'Display Easy / Medium / Hard label on each question',
+                    'icon' => 'tag',
+                    'default' => true,
+                ],
+                'timed_mode' => [
+                    'type' => 'toggle',
+                    'label' => 'Timed Mode',
+                    'help' => 'Each question has a 60-second countdown that auto-submits when it runs out',
+                    'icon' => 'timer',
+                    'default' => false,
+                ],
+            ],
+            'panel' => QuizDangerZone::class,
         ],
 
         // Inner pages, shown nested in the sidebar while this tool is open.
@@ -56,7 +119,6 @@ return [
             ['label' => 'Quiz Session', 'route' => 'quiz.session', 'icon' => 'zap'],
             ['label' => 'Import & Logs', 'route' => 'quiz.import', 'icon' => 'upload'],
             ['label' => 'Library', 'route' => 'quiz.library', 'icon' => 'library'],
-            ['label' => 'Quiz Settings', 'route' => 'quiz.settings', 'icon' => 'sliders-horizontal'],
         ],
     ],
 

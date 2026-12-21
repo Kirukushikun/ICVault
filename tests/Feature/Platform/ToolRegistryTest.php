@@ -52,7 +52,7 @@ class ToolRegistryTest extends TestCase
         $this->assertSame(['shown'], $registry->enabled()->keys()->all());
     }
 
-    public function test_a_tool_without_a_settings_route_reports_no_settings(): void
+    public function test_a_tool_that_declares_no_settings_reports_no_settings(): void
     {
         $registry = $this->registry(['example' => $this->definition()]);
 
@@ -62,13 +62,16 @@ class ToolRegistryTest extends TestCase
         $this->assertNull($tool->settingsUrl());
     }
 
-    public function test_a_tool_can_declare_its_own_settings_route(): void
+    public function test_a_tool_that_declares_settings_links_to_its_section(): void
     {
         $registry = $this->registry([
-            'example' => $this->definition(['settings_route' => 'settings']),
+            'example' => $this->definition(['settings' => ['fields' => [
+                'loud' => ['type' => 'toggle', 'label' => 'Loud', 'default' => false],
+            ]]]),
         ]);
 
         $this->assertTrue($registry->find('example')->hasSettings());
+        $this->assertSame(route('settings', 'example'), $registry->find('example')->settingsUrl());
     }
 
     public function test_a_tool_without_nav_entries_reports_no_inner_pages(): void

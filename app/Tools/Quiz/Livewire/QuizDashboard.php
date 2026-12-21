@@ -2,10 +2,10 @@
 
 namespace App\Tools\Quiz\Livewire;
 
+use App\Platform\Settings\Settings;
 use App\Tools\Quiz\Models\Attempt;
 use App\Tools\Quiz\Models\Category;
 use App\Tools\Quiz\Models\Question;
-use App\Tools\Quiz\Models\QuizPreference;
 use App\Tools\Quiz\Models\QuizSession;
 use App\Tools\Quiz\Models\Tip;
 use Livewire\Attributes\Layout;
@@ -22,10 +22,10 @@ class QuizDashboard extends Component
         'mastered' => 100,
     ];
 
-    public function render()
+    public function render(Settings $settings)
     {
-        $pref = QuizPreference::current();
-        $session = QuizSession::today($pref->daily_quota);
+        $pref = $settings->all('quiz');
+        $session = QuizSession::today($pref['daily_quota']);
         $totalAttempts = Attempt::count();
         $correctAttempts = Attempt::where('correct', true)->count();
 
@@ -33,7 +33,7 @@ class QuizDashboard extends Component
             'quota' => $session->quota,
             'completedCount' => min($session->completed_count, $session->quota),
             'tip' => $this->pickTip($session),
-            'streak' => $this->currentStreak($pref),
+            'streak' => $this->currentStreak($pref['streak_broken_at'] ?? null),
             'poolCount' => Question::count(),
             'avgRecall' => $totalAttempts > 0 ? (int) round($correctAttempts / $totalAttempts * 100) : 0,
             'categories' => $this->categoryBreakdown(),
@@ -44,10 +44,8 @@ class QuizDashboard extends Component
      * Consecutive days, counting back from today, whose quota was met —
      * broken by any gap day and reset by "Reset Streak" via `streak_broken_at`.
      */
-    private function currentStreak(QuizPreference $pref): int
+    private function currentStreak(?string $cutoff): int
     {
-        $cutoff = $pref->streak_broken_at;
-
         $metDates = QuizSession::query()
             ->whereColumn('completed_count', '>=', 'quota')
             ->where('quota', '>', 0)

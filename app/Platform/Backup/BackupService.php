@@ -15,7 +15,7 @@ use ZipArchive;
  *
  * The zip holds `data.json` (every row of every table the tools list under
  * `backup` in config/tools.php) and `files/<table>/<id>` for each stored file
- * those rows point at. Rows are copied as they are, ids included, so the
+ * those rows point at. The platform's own settings go with them. Rows are copied as they are, ids included, so the
  * relations between them survive a round trip.
  *
  * The account (users, sessions) is left out on purpose: restoring a backup
@@ -30,6 +30,9 @@ final class BackupService
     public const FORMAT = 1;
 
     private const DATA = 'data.json';
+
+    /** Tables that belong to the platform rather than to one tool. */
+    private const PLATFORM_TABLES = ['settings'];
 
     public function __construct(private readonly ToolRegistry $registry) {}
 
@@ -171,7 +174,7 @@ final class BackupService
      */
     public function plan(): array
     {
-        $plan = [];
+        $plan = array_fill_keys(self::PLATFORM_TABLES, null);
 
         foreach ($this->registry->all() as $tool) {
             /** @var Tool $tool */
@@ -215,6 +218,12 @@ final class BackupService
             $zip->close();
 
             throw new BackupException('This backup was made by a different version of ICVault and cannot be read.');
+        }
+
+        foreach ($this->registry->all() as $tool) {
+            if ($tool->backupUpgrade !== null) {
+                $backup['tables'] = app($tool->backupUpgrade)->upgrade($backup['tables']);
+            }
         }
 
         try {

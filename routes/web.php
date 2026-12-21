@@ -13,7 +13,6 @@ use App\Tools\Quiz\Livewire\ImportPage;
 use App\Tools\Quiz\Livewire\QuestionBrowser;
 use App\Tools\Quiz\Livewire\QuizDashboard;
 use App\Tools\Quiz\Livewire\QuizRunner;
-use App\Tools\Quiz\Livewire\QuizSettings;
 use App\Tools\Stack\Http\Controllers\StackController;
 use App\Tools\Stack\Livewire\StackMap;
 use App\Tools\Stack\Livewire\StackStage;
@@ -40,9 +39,9 @@ Route::post('/logout', function () {
 
 Route::middleware('auth')->group(function () {
     Route::get('/', HubPage::class)->name('hub');
-    Route::get('/settings', SettingsPage::class)->name('settings');
-    Route::get('/settings/backup', [BackupController::class, 'export'])->name('backup.export');
+    Route::get('/settings/backup/download', [BackupController::class, 'export'])->name('backup.export');
     Route::post('/settings/backup', [BackupController::class, 'import'])->name('backup.import');
+    Route::get('/settings/{section?}', SettingsPage::class)->name('settings');
 
     /*
     |----------------------------------------------------------------------
@@ -60,7 +59,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/session', QuizRunner::class)->name('session');
         Route::get('/import', ImportPage::class)->name('import');
         Route::get('/library', QuestionBrowser::class)->name('library');
-        Route::get('/settings', QuizSettings::class)->name('settings');
+        Route::redirect('/settings', '/settings/quiz');
     });
 
     Route::prefix('visualizer')->name('visualizer.')->group(function () {

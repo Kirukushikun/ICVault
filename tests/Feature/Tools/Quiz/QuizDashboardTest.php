@@ -2,15 +2,15 @@
 
 namespace Tests\Feature\Tools\Quiz;
 
+use App\Models\User;
+use App\Platform\Settings\Settings;
 use App\Tools\Quiz\Enums\MasteryState;
 use App\Tools\Quiz\Livewire\QuizDashboard;
 use App\Tools\Quiz\Models\Attempt;
 use App\Tools\Quiz\Models\Category;
 use App\Tools\Quiz\Models\Question;
-use App\Tools\Quiz\Models\QuizPreference;
 use App\Tools\Quiz\Models\QuizSession;
 use App\Tools\Quiz\Models\Tip;
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -90,7 +90,7 @@ class QuizDashboardTest extends TestCase
     public function test_reset_streak_stops_counting_sessions_before_the_reset(): void
     {
         QuizSession::factory()->create(['date' => today()->subDay(), 'quota' => 5, 'completed_count' => 5]);
-        QuizPreference::current()->update(['streak_broken_at' => now()]);
+        app(Settings::class)->set('quiz', 'streak_broken_at', now()->toDateTimeString());
 
         Livewire::test(QuizDashboard::class)->assertViewHas('streak', 0);
     }

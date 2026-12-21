@@ -18,7 +18,7 @@ class BackupController extends Controller
         try {
             $path = $this->backups->export();
         } catch (BackupException $e) {
-            return to_route('settings')->with('backup', ['error' => $e->getMessage()]);
+            return to_route('settings', 'backup')->with('backup', ['error' => $e->getMessage()]);
         }
 
         return response()
@@ -37,9 +37,9 @@ class BackupController extends Controller
         try {
             $done = $this->backups->restore($request->file('backup')->getRealPath());
         } catch (BackupException $e) {
-            return to_route('settings')->with('backup', ['error' => $e->getMessage()]);
+            return to_route('settings', 'backup')->with('backup', ['error' => $e->getMessage()]);
         }
 
-        return to_route('settings')->with('backup', ['restored' => $done]);
+        return to_route('settings', 'backup')->with('backup', ['restored' => $done]);
     }
 }

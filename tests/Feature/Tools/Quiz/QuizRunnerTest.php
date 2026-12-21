@@ -2,14 +2,14 @@
 
 namespace Tests\Feature\Tools\Quiz;
 
+use App\Models\User;
+use App\Platform\Settings\Settings;
 use App\Tools\Quiz\Enums\MasteryState;
 use App\Tools\Quiz\Livewire\QuizRunner;
 use App\Tools\Quiz\Models\Attempt;
 use App\Tools\Quiz\Models\Category;
 use App\Tools\Quiz\Models\Question;
-use App\Tools\Quiz\Models\QuizPreference;
 use App\Tools\Quiz\Models\QuizSession as QuizSessionModel;
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -197,14 +197,14 @@ class QuizRunnerTest extends TestCase
 
     public function test_default_mode_preference_preselects_a_mode_on_mount(): void
     {
-        QuizPreference::current()->update(['default_mode' => 'mc']);
+        app(Settings::class)->set('quiz', 'default_mode', 'mc');
 
         Livewire::test(QuizRunner::class)->assertSet('mode', 'mc');
     }
 
     public function test_shuffle_order_off_serves_questions_oldest_first(): void
     {
-        QuizPreference::current()->update(['shuffle_order' => false]);
+        app(Settings::class)->set('quiz', 'shuffle_order', false);
 
         $category = Category::factory()->create();
         $first = Question::factory()->for($category)->fillBlank('a')->create();
@@ -225,7 +225,7 @@ class QuizRunnerTest extends TestCase
      */
     public function test_auto_reveal_off_grades_immediately_but_waits_to_show_the_answer(): void
     {
-        QuizPreference::current()->update(['auto_reveal' => false]);
+        app(Settings::class)->set('quiz', 'auto_reveal', false);
 
         $category = Category::factory()->create();
         $question = Question::factory()->for($category)->fillBlank('inside')->create();

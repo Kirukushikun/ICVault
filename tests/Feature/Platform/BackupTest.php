@@ -5,6 +5,7 @@ namespace Tests\Feature\Platform;
 use App\Models\User;
 use App\Platform\Backup\BackupException;
 use App\Platform\Backup\BackupService;
+use App\Platform\Settings\Settings;
 use App\Tools\Lab\Models\IdpAttachment;
 use App\Tools\Quiz\Models\Category;
 use App\Tools\Quiz\Models\Question;
@@ -44,7 +45,7 @@ class BackupTest extends TestCase
 
     public function test_settings_offers_a_download_and_a_restore(): void
     {
-        $this->get(route('settings'))
+        $this->get(route('settings', 'backup'))
             ->assertOk()
             ->assertSee('Download a backup')
             ->assertSee('Restore from a backup')
@@ -99,7 +100,7 @@ class BackupTest extends TestCase
         $this->user->update(['password' => 'a-newer-password']);
 
         $this->post(route('backup.import'), ['backup' => $file])
-            ->assertRedirect(route('settings'))
+            ->assertRedirect(route('settings', 'backup'))
             ->assertSessionHas('backup.restored.rows');
 
         $restored = Question::findOrFail($question->id);
@@ -151,6 +152,51 @@ class BackupTest extends TestCase
 
         $this->assertSame(0, Question::count());
         $this->assertSame(9, StackLayer::count());
+    }
+
+    public function test_settings_come_back_with_a_restore(): void
+    {
+        app(Settings::class)->set('quiz', 'daily_quota', 12);
+        $file = $this->backupFile();
+        app(Settings::class)->set('quiz', 'daily_quota', 3);
+
+        $this->post(route('backup.import'), ['backup' => $file])->assertSessionHas('backup.restored');
+
+        $this->assertSame(12, app(Settings::class)->get('quiz', 'daily_quota'));
+    }
+
+    /** Backups made before the shared settings table. */
+    public function test_an_older_backup_still_restores_its_quiz_preferences(): void
+    {
+        app(Settings::class)->set('quiz', 'daily_quota', 3);
+        app(Settings::class)->set('lab.example', 'cap', 5);
+
+        $file = $this->backupFile(function (array $data) {
+            unset($data['tables']['settings']);
+            $data['tables']['quiz_preferences'] = [[
+                'id' => 1, 'default_mode' => 'code', 'daily_quota' => 12, 'auto_reveal' => 0, 'shuffle_order' => 1,
+                'show_difficulty' => 1, 'timed_mode' => 0, 'streak_reminder' => 1, 'weekly_summary' => 1,
+                'new_questions_notif' => 0, 'streak_broken_at' => '2026-12-01 08:00:00',
+                'created_at' => '2026-09-14 00:42:26', 'updated_at' => '2026-09-14 00:42:26',
+            ]];
+
+            return $data;
+        });
+
+        $this->post(route('backup.import'), ['backup' => $file])->assertSessionHas('backup.restored');
+
+        $quiz = app(Settings::class)->all('quiz');
+        $this->assertSame('code', $quiz['default_mode']);
+        $this->assertSame(12, $quiz['daily_quota']);
+        $this->assertFalse($quiz['auto_reveal']);
+        $this->assertSame('2026-12-01 08:00:00', $quiz['streak_broken_at']);
+        $this->assertSame(5, app(Settings::class)->get('lab.example', 'cap'));
+    }
+
+    public function test_the_result_and_errors_show_on_the_backup_section(): void
+    {
+        $this->followingRedirects()->post(route('backup.import'), ['backup' => $this->backupFile()])->assertSee('What was here before is kept');
+        $this->from(route('settings', 'backup'))->followingRedirects()->post(route('backup.import'))->assertSee('Choose a backup file first.');
     }
 
     public function test_a_failed_restore_changes_nothing(): void

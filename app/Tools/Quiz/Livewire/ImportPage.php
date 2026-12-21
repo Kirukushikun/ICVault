@@ -10,6 +10,7 @@ use App\Tools\Quiz\Models\Category;
 use App\Tools\Quiz\Models\ImportBatch;
 use App\Tools\Quiz\Services\ImportPipelineService;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -363,6 +364,13 @@ class ImportPage extends Component
                 ];
             })
             ->all();
+    }
+
+    /** A pool file can bring in the first category there is to choose. */
+    #[On('quiz-pool-changed')]
+    public function refreshCategories(): void
+    {
+        $this->categoryId ??= Category::query()->orderBy('name')->value('id');
     }
 
     public function render()
