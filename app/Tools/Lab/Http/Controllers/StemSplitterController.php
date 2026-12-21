@@ -53,7 +53,8 @@ class StemSplitterController extends Controller
                 '--no-playlist',
                 '--no-cache-dir',
                 '--js-runtimes', config('services.ytdlp.js_runtime'),
-                '-f', 'bestaudio[ext=m4a]/bestaudio',
+                // Stereo first: the page uses two channels, and surround keeps the voice in a third.
+                '-f', 'bestaudio[ext=m4a][audio_channels<=2]/bestaudio[audio_channels<=2]/bestaudio[ext=m4a]/bestaudio',
                 '--max-filesize', '80M',
                 '--match-filter', 'duration <= '.(self::MAX_MINUTES * 60),
                 '-o', $dir.DIRECTORY_SEPARATOR.'audio.%(ext)s',
