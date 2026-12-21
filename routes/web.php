@@ -6,6 +6,7 @@ use App\Platform\Livewire\Hub\HubPage;
 use App\Platform\Livewire\Settings\SettingsPage;
 use App\Tools\Lab\Http\Controllers\IdpTrackerController;
 use App\Tools\Lab\Http\Controllers\ProjectFrameController;
+use App\Tools\Lab\Http\Controllers\StemSongController;
 use App\Tools\Lab\Http\Controllers\StemSplitterController;
 use App\Tools\Lab\Livewire\ProjectIndex;
 use App\Tools\Lab\Livewire\ProjectViewer;
@@ -101,9 +102,20 @@ Route::middleware('auth')->group(function () {
             Route::post('/reset', [IdpTrackerController::class, 'reset'])->name('reset');
         });
 
-        // Stem Splitter's one server job: a YouTube link's audio, for the page to split.
+        // A YouTube link's audio, for the Stem Splitter page to split.
         Route::post('/stem-splitter/audio', [StemSplitterController::class, 'audio'])
             ->middleware('throttle:12,1')->name('stems.audio');
+
+        // Songs the page has split and saved here, to open on any device.
+        Route::prefix('stem-splitter/songs')->name('stems.songs.')->whereUuid('uuid')->group(function () {
+            Route::get('/', [StemSongController::class, 'index'])->name('index');
+            Route::post('/{uuid}', [StemSongController::class, 'store'])->name('store');
+            Route::get('/{uuid}', [StemSongController::class, 'show'])->name('show');
+            Route::put('/{uuid}', [StemSongController::class, 'update'])->name('update');
+            Route::delete('/{uuid}', [StemSongController::class, 'destroy'])->name('destroy');
+            Route::get('/{uuid}/audio', [StemSongController::class, 'audio'])->name('audio');
+            Route::put('/{uuid}/audio', [StemSongController::class, 'append'])->name('append');
+        });
 
         // A standalone project's page, loaded by the frame on its project page.
         Route::get('/{project}/frame', ProjectFrameController::class)->name('frame');

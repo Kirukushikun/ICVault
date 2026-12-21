@@ -1,6 +1,7 @@
 <?php
 
 use App\Tools\Lab\LabTool;
+use App\Tools\Lab\Livewire\StemStorage;
 use App\Tools\Quiz\Livewire\QuizDangerZone;
 use App\Tools\Quiz\QuizTool;
 use App\Tools\Quiz\Services\QuizBackupUpgrade;
@@ -27,7 +28,8 @@ use App\Tools\Visualizer\VisualizerTool;
 | A tool with data of its own lists it under `backup` so Settings can save and
 | restore it: `tables` parent-first (a table comes after the ones its foreign
 | keys point to), and `files` for any table whose rows point at a file on a
-| disk, naming the disk and path columns.
+| disk, naming the disk and path columns. Stem Splitter's saved songs are left
+| out on purpose: the backup is built in memory, and they are gigabytes of audio.
 |
 | A tool with something to set lists it under `settings`, and it gets a section
 | on the Settings page:
@@ -160,6 +162,30 @@ return [
         'status' => 'active',
         'enabled' => true,
         'summary' => LabTool::class,
+
+        // Keyed by project slug, see ProjectLibrary.
+        'settings' => [
+            'apps' => [
+                'stem-splitter' => [
+                    'name' => 'Stem Splitter',
+                    'description' => 'Songs you save to the server, to open on any device.',
+                    'icon' => 'audio-lines',
+                    'accent' => '#EC5C86',
+                    'fields' => [
+                        'cap_gb' => [
+                            'type' => 'number',
+                            'label' => 'Storage cap (GB)',
+                            'help' => 'The most all saved songs may take together, about 25 songs per GB. Lowering it removes nothing.',
+                            'icon' => 'hard-drive',
+                            'min' => 1,
+                            'max' => 100,
+                            'default' => 8,
+                        ],
+                    ],
+                    'panel' => StemStorage::class,
+                ],
+            ],
+        ],
 
         'backup' => [
             'tables' => [

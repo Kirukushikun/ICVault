@@ -19,7 +19,7 @@
             <div class="text-[13.5px] font-medium">Download a backup</div>
             <div class="text-[11px] text-text-muted mt-0.5 max-w-[520px]">
                 One .zip with everything in {{ $included }}, your settings, and the files attached in Lab Vault.
-                Your login (name, email, password) is not in it.
+                Your login (name, email, password) is not in it, nor are songs saved from Stem Splitter.
             </div>
         </div>
         <a href="{{ route('backup.export') }}" download

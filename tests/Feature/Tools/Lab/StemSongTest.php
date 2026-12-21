@@ -1,0 +1,210 @@
+<?php
+
+namespace Tests\Feature\Tools\Lab;
+
+use App\Models\User;
+use App\Platform\Livewire\Settings\SettingsPage;
+use App\Platform\Settings\Settings;
+use App\Tools\Lab\Livewire\StemStorage;
+use App\Tools\Lab\Models\StemSong;
+use App\Tools\Lab\Services\StemSongStore;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\TestResponse;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class StemSongTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const ID = '7b1f0c1e-2f6b-4a51-9d0c-0f4f8f1f2a3b';
+
+    private User $user;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Storage::fake('local');
+        $this->actingAs($this->user = User::factory()->create());
+    }
+
+    public function test_a_song_sent_in_pieces_comes_back_exactly(): void
+    {
+        // Spaces, empty text and empty objects are what request input would have changed.
+        $meta = '{"title":"Always","artist":"","seconds":14.5,"from":"https:\/\/youtu.be\/x","chords":{"segs":[],"key":{}},"lyrics":{"plain":"  hello \n"}}';
+        $audio = random_bytes(2500);
+
+        $this->begin($meta, 2500)->assertOk()->assertJson(['received' => 0, 'ready' => false]);
+        $this->piece(0, substr($audio, 0, 1000))->assertJson(['received' => 1000, 'ready' => false]);
+        $this->getJson(route('lab.stems.songs.index'))->assertJsonCount(0, 'songs');
+        $this->piece(1000, substr($audio, 1000, 1000))->assertJson(['received' => 2000, 'ready' => false]);
+        $this->piece(2000, substr($audio, 2000))->assertJson(['received' => 2500, 'ready' => true, 'version' => 1]);
+
+        $this->getJson(route('lab.stems.songs.index'))
+            ->assertJsonPath('songs.0.id', self::ID)->assertJsonPath('songs.0.title', 'Always')
+            ->assertJsonPath('songs.0.artist', '')->assertJsonPath('used', 2500)->assertJsonPath('cap', 8 * 1024 ** 3);
+        $this->assertSame($meta, $this->get(route('lab.stems.songs.show', self::ID))->assertHeader('X-Version', '1')->getContent());
+        $this->assertSame($audio, $this->get(route('lab.stems.songs.audio', self::ID))->assertOk()->streamedContent());
+    }
+
+    public function test_numbers_inside_the_details_are_not_taken_for_the_requests_own(): void
+    {
+        $meta = '{"title":"Song","seconds":1,"chords":{},"bytes":3,"version":9,"offset":7}';
+
+        $this->begin($meta, 10)->assertOk();
+        $this->assertSame(10, StemSong::first()->bytes);
+        $this->piece(0, str_repeat('a', 10))->assertJson(['ready' => true]);
+
+        $this->send('PUT', route('lab.stems.songs.update', [self::ID, 'version' => 1]), $meta)->assertOk()->assertJson(['version' => 2]);
+    }
+
+    public function test_a_piece_can_be_sent_again_and_an_upload_picked_up_where_it_stopped(): void
+    {
+        $this->begin(bytes: 30);
+        $this->piece(0, str_repeat('a', 10));
+        $this->piece(10, str_repeat('x', 5));
+        $this->piece(10, str_repeat('b', 10))->assertJson(['received' => 20]);
+        // One that would leave a hole is not written.
+        $this->piece(25, 'zzzzz')->assertJson(['received' => 20, 'ready' => false]);
+
+        $this->begin(bytes: 30)->assertJson(['received' => 20]);
+        $this->piece(20, str_repeat('c', 10))->assertJson(['ready' => true]);
+
+        $this->assertSame(str_repeat('a', 10).str_repeat('b', 10).str_repeat('c', 10), Storage::disk('local')->get(StemSong::first()->path()));
+
+        // Finished songs can't be written over.
+        $this->piece(0, 'overwrite')->assertJson(['received' => 30]);
+        $this->assertStringStartsWith('aaaa', Storage::disk('local')->get(StemSong::first()->path()));
+    }
+
+    public function test_more_audio_than_announced_is_refused(): void
+    {
+        $this->begin(bytes: 10);
+        $this->piece(0, str_repeat('a', 11))->assertUnprocessable();
+
+        $this->assertNull(StemSong::first()->ready_at);
+        $this->assertSame(0, Storage::disk('local')->size(StemSong::first()->path()));
+    }
+
+    public function test_the_cap_counts_every_song_and_stops_new_ones(): void
+    {
+        app(Settings::class)->set('lab.stem-splitter', 'cap_gb', 1);
+        $this->saved(User::factory()->create(), '00000000-0000-4000-8000-000000000001', 1024 ** 3 - 100);
+
+        $this->begin(bytes: 101)->assertUnprocessable()->assertJsonPath('message', fn ($message) => str_contains($message, 'storage cap'));
+        $this->begin(bytes: 100)->assertOk();
+        // Its own share isn't counted twice when it starts again.
+        $this->begin(bytes: 100)->assertOk();
+    }
+
+    public function test_a_song_too_large_or_damaged_is_refused(): void
+    {
+        $this->begin(bytes: StemSongStore::MAX_SONG_BYTES + 1)->assertUnprocessable();
+        $this->begin(bytes: 0)->assertUnprocessable();
+        $this->begin('not json', 10)->assertUnprocessable();
+        $this->begin('{"title":"No chords"}', 10)->assertUnprocessable();
+
+        $this->assertDatabaseCount('stem_songs', 0);
+    }
+
+    public function test_an_edit_from_an_older_version_is_not_saved_over_a_newer_one(): void
+    {
+        $this->saved($this->user);
+
+        $this->edit(1, 'From home')->assertOk()->assertJson(['version' => 2]);
+        $this->edit(1, 'From the office')->assertConflict()->assertJson(['version' => 2]);
+        $this->assertSame('From home', StemSong::first()->title);
+
+        $this->edit(2, 'From the office')->assertOk()->assertJson(['version' => 3]);
+        $this->assertSame('From the office', json_decode(StemSong::first()->meta)->title);
+    }
+
+    public function test_nobody_else_can_reach_a_song(): void
+    {
+        $this->saved(User::factory()->create());
+
+        $this->getJson(route('lab.stems.songs.index'))->assertJsonCount(0, 'songs');
+        $this->getJson(route('lab.stems.songs.show', self::ID))->assertNotFound();
+        $this->getJson(route('lab.stems.songs.audio', self::ID))->assertNotFound();
+        $this->edit(1, 'Mine now')->assertNotFound();
+        $this->piece(0, 'x')->assertNotFound();
+        $this->deleteJson(route('lab.stems.songs.destroy', self::ID))->assertNotFound();
+
+        auth()->logout();
+        $this->getJson(route('lab.stems.songs.index'))->assertUnauthorized();
+        $this->begin()->assertUnauthorized();
+    }
+
+    public function test_removing_a_song_removes_its_audio(): void
+    {
+        $song = $this->saved($this->user);
+
+        $this->deleteJson(route('lab.stems.songs.destroy', self::ID))->assertNoContent();
+
+        $this->assertModelMissing($song);
+        Storage::disk('local')->assertMissing($song->path());
+    }
+
+    public function test_an_upload_nobody_finished_is_cleared_a_day_later(): void
+    {
+        $this->begin(bytes: 30);
+        $this->piece(0, 'half');
+        $left = StemSong::first();
+
+        $this->travel(25)->hours();
+        $this->begin(id: '00000000-0000-4000-8000-000000000002');
+
+        $this->assertModelMissing($left);
+        Storage::disk('local')->assertMissing($left->path());
+        $this->assertDatabaseCount('stem_songs', 1);
+    }
+
+    public function test_settings_shows_what_is_used_and_removes_a_song(): void
+    {
+        $song = $this->saved($this->user, bytes: 40 * 1024 ** 2);
+        $other = $this->saved(User::factory()->create(), '00000000-0000-4000-8000-000000000003');
+
+        $this->get(route('settings', 'lab.stem-splitter'))->assertOk()->assertSee('Storage cap')->assertSee('Saved song')->assertSee('40 MB');
+
+        Livewire::test(SettingsPage::class, ['section' => 'lab.stem-splitter'])->set('values.cap_gb', 5)->assertDispatched('setting-saved');
+        Livewire::test(StemStorage::class)->assertSee('of 5.0 GB')->call('remove', $song->id)->assertSee('Nothing saved yet');
+
+        $this->assertModelMissing($song);
+        $this->assertThrows(fn () => Livewire::test(StemStorage::class)->call('remove', $other->id), ModelNotFoundException::class);
+        $this->assertModelExists($other);
+    }
+
+    private function begin(string $meta = '{"title":"Song","seconds":1,"chords":{}}', int $bytes = 10, string $id = self::ID): TestResponse
+    {
+        return $this->send('POST', route('lab.stems.songs.store', [$id, 'bytes' => $bytes]), $meta);
+    }
+
+    private function piece(int $offset, string $data): TestResponse
+    {
+        return $this->send('PUT', route('lab.stems.songs.append', [self::ID, 'offset' => $offset]), $data, 'application/octet-stream');
+    }
+
+    private function edit(int $version, string $title): TestResponse
+    {
+        return $this->send('PUT', route('lab.stems.songs.update', [self::ID, 'version' => $version]), json_encode(['title' => $title, 'seconds' => 1, 'chords' => ['key' => []]]));
+    }
+
+    private function send(string $method, string $url, string $body, string $type = 'application/json'): TestResponse
+    {
+        return $this->call($method, $url, server: ['CONTENT_TYPE' => $type, 'HTTP_ACCEPT' => 'application/json'], content: $body);
+    }
+
+    private function saved(User $user, string $id = self::ID, int $bytes = 5): StemSong
+    {
+        $song = StemSong::create([
+            'user_id' => $user->id, 'uuid' => $id, 'title' => 'Saved song', 'seconds' => 1,
+            'meta' => '{"title":"Saved song","seconds":1,"chords":{}}', 'bytes' => $bytes, 'ready_at' => now(),
+        ])->refresh();
+        Storage::disk('local')->put($song->path(), 'audio');
+
+        return $song;
+    }
+}

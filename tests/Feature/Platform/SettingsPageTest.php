@@ -120,18 +120,18 @@ class SettingsPageTest extends TestCase
     /** What a future system gets by declaring settings, with no code of its own. */
     public function test_an_app_inside_a_tool_gets_its_own_section_from_config_alone(): void
     {
-        config(['tools.lab.settings' => ['apps' => ['stem-splitter' => [
-            'name' => 'Stem Splitter',
+        config(['tools.lab.settings' => ['apps' => ['example' => [
+            'name' => 'Example App',
             'fields' => ['cap' => ['type' => 'number', 'label' => 'Storage cap', 'default' => 8, 'min' => 1, 'max' => 20]],
         ]]]]);
         $this->app->forgetInstance(ToolRegistry::class);
 
-        $this->get(route('settings', 'lab.stem-splitter'))->assertOk()->assertSee('Storage cap')->assertSee('Lab Vault');
-        $this->get(route('lab.index'))->assertSee(route('settings', 'lab.stem-splitter'), false);
+        $this->get(route('settings', 'lab.example'))->assertOk()->assertSee('Storage cap')->assertSee('Lab Vault');
+        $this->get(route('lab.index'))->assertSee(route('settings', 'lab.example'), false);
 
-        Livewire::test(SettingsPage::class, ['section' => 'lab.stem-splitter'])->set('values.cap', 5);
+        Livewire::test(SettingsPage::class, ['section' => 'lab.example'])->set('values.cap', 5);
 
-        $this->assertSame(5, app(Settings::class)->get('lab.stem-splitter', 'cap'));
+        $this->assertSame(5, app(Settings::class)->get('lab.example', 'cap'));
     }
 
     public function test_it_updates_the_account_name_and_email(): void

@@ -38,6 +38,8 @@ class SettingsPage extends Component
         if ($field?->accepts($value)) {
             app(Settings::class)->set($this->section, $key, $value);
             $this->dispatch('toast', message: '✓ Setting saved');
+            // For a panel that shows something the setting decides.
+            $this->dispatch('setting-saved');
         }
 
         // Whatever wasn't accepted goes back to what is saved.
