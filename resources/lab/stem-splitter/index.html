@@ -349,6 +349,63 @@
   dialog input{height:40px;padding:0 12px;border-radius:10px;border:1px solid #2e2e38;background:#0b0b10;color:#fafafa;font:500 14px Inter,sans-serif;outline:none}
   dialog input:focus{border-color:#e11d48}
   dialog div{display:flex;justify-content:flex-end;gap:8px}
+  /* A phone or a narrow window is for getting at songs: no splitting, live mode or lyrics editing.
+     The same query is SMALL in the script. An error message still shows. */
+  .on-small{display:none}
+  @media (max-width:900px), (pointer:coarse) and (max-height:500px){
+    .on-small{display:inline}
+    .on-big,#splitPanel>:not(.err),#splitPanel:has(>.err:empty),#liveBtn,#startSet,#mainEdit,#gpuChip,#coreChip,footer{display:none!important}
+    #splitPanel{padding:12px 16px}
+
+    /* Nothing is downloaded to a phone as files. */
+    #all,.stem .dl{display:none}
+
+    .page{padding:12px 8px 24px;gap:12px}
+    header{gap:8px}
+    .intro{gap:4px}
+    .eyebrow{display:none}
+    h1{font-size:24px}
+    .lede{font-size:13px;line-height:1.45}
+    .side{padding:10px}
+
+    /* The song loses its frame, so its parts get the whole width. */
+    #result{padding:0;border:0;background:transparent;gap:10px!important}
+    .song{gap:8px}
+    .song>div:first-child{flex:1 1 180px}
+    .song .icon{display:none}
+    .song h2{font-size:18px}
+
+    /* Now and next side by side, with the key on one line under them. */
+    .boxes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+    .box{padding:8px 12px;gap:4px;min-width:0}
+    .box small{font-size:10px}
+    .chord-now,.chord-next{font-size:32px;line-height:1.1}
+    .in{font-size:11px;min-height:17px}
+    .box.key{grid-column:1/-1;flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px 10px}
+    .key-name{font-size:17px;margin-right:auto}
+    .shift{gap:4px}
+    .shift span{min-width:56px}
+    .tog{height:36px}
+
+    .lyr{padding:10px 4px 0;gap:6px}
+    .lyr-top{padding:0 8px}
+    .lyr-note{padding:0 8px}
+    .lyr-note:empty{display:none}
+    #lines{height:56vh;min-height:220px;padding:0 0 48px}
+    #lines button{padding:4px 8px}
+    #lines .cl em{font-size:21px}
+    #lines .sec{padding:8px 8px 2px}
+
+    /* The player stays at the foot of the screen while the lyrics are read. */
+    .player{position:sticky;bottom:0;z-index:5;gap:10px;padding:8px 10px;background:#121218;border:1px solid #23232c;border-radius:14px}
+    .play{width:46px;height:46px}
+
+    .stem{gap:8px;padding:6px 8px 6px 10px;flex-wrap:nowrap}
+    .stem .who{width:92px;gap:6px;font-size:13px}
+    .stem kbd,.wave,.stem .vol{display:none}
+    .stem .ctl{flex:1 1 0;min-width:0;gap:6px}
+    .stem .ctl input{flex:1;width:auto;min-width:40px}
+  }
 </style>
 </head>
 <body>
@@ -359,12 +416,12 @@
     <div class="intro">
       <div class="eyebrow">LAB · TEST BUILD</div>
       <h1>Stem Splitter</h1>
-      <p class="lede">Split any song into vocals, drums, bass, guitar, piano and the rest, then play along with its chords. Everything runs on your computer.</p>
+      <p class="lede"><span class="on-big">Split any song into vocals, drums, bass, guitar, piano and the rest, then play along with its chords. Everything runs on your computer.</span><span class="on-small">Play your split songs and follow their chords. To split a new song or use live mode, open this page on a computer.</span></p>
     </div>
     <div class="chips"><span class="chip" id="gpuChip"><i></i><span></span></span><span class="chip" id="coreChip"></span><a class="chip" href="/settings/lab.stem-splitter" aria-label="Stem Splitter settings"><svg width="14" height="14" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg>Settings</a></div>
   </header>
 
-    <section class="panel">
+    <section class="panel" id="splitPanel">
       <form class="get" id="get">
         <label class="field">
           <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
@@ -1292,6 +1349,7 @@ $('menuServer').onclick = () => { $('songMenu').hidePopover(); removeFromServer(
 
 /* ---------- the sidebar: library and setlist ---------- */
 let tab = 'lib', current = null, opening = null;
+const SMALL = matchMedia('(max-width:900px), (pointer:coarse) and (max-height:500px)');
 const queue = [], failures = [];
 function showTab(t) {
   tab = t;
@@ -1412,10 +1470,10 @@ function renderLibrary() {
       <span class="txt"><span class="t1">${esc(j.title)}</span><span class="t2 bad">Couldn't split: ${esc(j.error)}</span></span></span>
       <button type="button" class="add" data-dismiss="${j.id}" aria-label="Remove ${esc(j.title)} from the list">${CROSS}</button></div>`));
   const total = library.length + queue.length;
-  $('songs').innerHTML = rows.join('') || `<p class="side-note" style="margin:8px">${total ? 'No songs match that search.' : 'No songs yet. Paste a YouTube link to split your first one.'}</p>`;
+  $('songs').innerHTML = rows.join('') || `<p class="side-note" style="margin:8px">${total ? 'No songs match that search.' : SMALL.matches ? 'No songs yet. Split one on a computer and save it to the server.' : 'No songs yet. Paste a YouTube link to split your first one.'}</p>`;
   $('libCount').textContent = total;
   const bytes = library.reduce((a, m) => a + (m.remote ? 0 : m.bytes || 0), 0);
-  $('libNote').textContent = `Every song you split is saved in this browser${bytes ? ` (${mb(bytes)})` : ''}. Use ⋮ to save one to the server${server.up ? ` (${server.used < 2 ** 30 ? mb(server.used) : (server.used / 2 ** 30).toFixed(1) + ' GB'} of ${Math.round(server.cap / 2 ** 30)} GB used)` : ''} or add it to your setlist.`;
+  $('libNote').textContent = SMALL.matches ? 'Songs saved to the server show here. Opening one downloads it to this device.' : `Every song you split is saved in this browser${bytes ? ` (${mb(bytes)})` : ''}. Use ⋮ to save one to the server${server.up ? ` (${server.used < 2 ** 30 ? mb(server.used) : (server.used / 2 ** 30).toFixed(1) + ' GB'} of ${Math.round(server.cap / 2 ** 30)} GB used)` : ''} or add it to your setlist.`;
   renderSet();
 }
 function updateJobRow() {
@@ -1427,10 +1485,12 @@ function updateJobRow() {
   row.querySelector('.t1').textContent = job.title;
 }
 $('libQ').oninput = renderLibrary;
+SMALL.addEventListener('change', renderLibrary);
 $('songs').onclick = e => {
   const open = e.target.closest('[data-open]'), more = e.target.closest('[data-menu]'), dismiss = e.target.closest('[data-dismiss]'), cancel = e.target.closest('[data-cancel]');
   if (cancel) abort(cancel.dataset.cancel);
-  if (open) openSong(open.dataset.open);
+  // On a narrow screen the player is below the list, so it is brought into view.
+  if (open) openSong(open.dataset.open).then(() => { if (SMALL.matches && current?.id === open.dataset.open) $('result').scrollIntoView({ behavior: 'smooth' }); });
   if (more) openMenu(more);
   if (dismiss) { failures.splice(failures.findIndex(j => j.id === dismiss.dataset.dismiss), 1); renderLibrary(); }
 };
