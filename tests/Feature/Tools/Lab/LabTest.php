@@ -24,6 +24,12 @@ class LabTest extends TestCase
         return app(ProjectLibrary::class)->all();
     }
 
+    /** Projects shown inside the platform shell: all but those that open as a page of their own. */
+    private function inShell(): array
+    {
+        return array_filter($this->projects(), fn (array $project) => ($project['standalone'] ?? false) !== true);
+    }
+
     // ---------------------------------------------------------------- index
 
     public function test_the_index_lists_every_parked_project(): void
@@ -32,7 +38,7 @@ class LabTest extends TestCase
 
         foreach ($this->projects() as $slug => $project) {
             $response->assertSee($project['title'], false);
-            $response->assertSee(route('lab.project', $slug), false);
+            $response->assertSee('href="'.app(ProjectLibrary::class)->url($slug).'"', false);
         }
     }
 
@@ -40,7 +46,7 @@ class LabTest extends TestCase
 
     public function test_every_project_renders_full_bleed_outside_the_app_shell(): void
     {
-        foreach ($this->projects() as $slug => $project) {
+        foreach ($this->inShell() as $slug => $project) {
             $this->get(route('lab.project', $slug))
                 ->assertOk()
                 ->assertSee('ICVault — '.$project['title'], false)
@@ -50,7 +56,7 @@ class LabTest extends TestCase
 
     public function test_every_project_carries_the_platform_header(): void
     {
-        foreach ($this->projects() as $slug => $project) {
+        foreach ($this->inShell() as $slug => $project) {
             $this->get(route('lab.project', $slug))
                 ->assertOk()
                 ->assertSee('images/ic-logo.png', false)
@@ -78,7 +84,7 @@ class LabTest extends TestCase
         preg_match_all('/<a\b[^>]*>/i', $html, $anchors);
 
         foreach (array_keys($this->projects()) as $slug) {
-            $target = route('lab.project', $slug);
+            $target = app(ProjectLibrary::class)->url($slug);
 
             $projectAnchors = array_values(array_filter(
                 $anchors[0],
@@ -105,7 +111,7 @@ class LabTest extends TestCase
     {
         $this->assertNotEmpty($this->framed());
 
-        foreach ($this->framed() as $slug) {
+        foreach (array_intersect($this->framed(), array_keys($this->inShell())) as $slug) {
             $this->get(route('lab.project', $slug))
                 ->assertOk()
                 ->assertSee('<iframe src="'.route('lab.frame', $slug).'"', false)
@@ -123,6 +129,15 @@ class LabTest extends TestCase
             $this->assertStringContainsString('text/html', $response->headers->get('Content-Type'));
             $this->assertSame('SAMEORIGIN', $response->headers->get('X-Frame-Options'));
         }
+    }
+
+    public function test_only_an_isolated_project_asks_for_cross_origin_isolation(): void
+    {
+        $this->get(route('lab.frame', 'stem-splitter'))
+            ->assertHeader('Cross-Origin-Opener-Policy', 'same-origin')
+            ->assertHeader('Cross-Origin-Embedder-Policy', 'credentialless');
+
+        $this->get(route('lab.frame', 'card-forge'))->assertHeaderMissing('Cross-Origin-Embedder-Policy');
     }
 
     public function test_a_framed_page_needs_a_login(): void

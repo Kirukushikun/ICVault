@@ -22,10 +22,19 @@ class ProjectFrameController extends Controller
 
         abort_unless($path !== null && is_file($path), 404);
 
-        return response()->file($path, [
+        $headers = [
             'Content-Type' => 'text/html; charset=utf-8',
             // Only ICVault's own pages may frame it.
             'X-Frame-Options' => 'SAMEORIGIN',
-        ]);
+        ];
+
+        // Lets the page share memory between threads. "credentialless" still
+        // allows its libraries and models to load from public CDNs.
+        if ($projects->isIsolated($project)) {
+            $headers['Cross-Origin-Opener-Policy'] = 'same-origin';
+            $headers['Cross-Origin-Embedder-Policy'] = 'credentialless';
+        }
+
+        return response()->file($path, $headers);
     }
 }

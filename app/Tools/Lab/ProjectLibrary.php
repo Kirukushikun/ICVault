@@ -16,6 +16,13 @@ namespace App\Tools\Lab;
  * entry `'frame' => true`. It is then shown in a frame, served behind the
  * login, so its own styles and scripts can't touch the platform header.
  *
+ * `'isolated' => true` lets the page use every processor core (it needs
+ * SharedArrayBuffer), which only works when the page is opened on its own:
+ * a page inside ICVault's frame inherits the platform's ordinary context.
+ *
+ * `'standalone' => true` skips the frame altogether: Lab Vault links straight
+ * to the page, which then fills the window and brings its own way back.
+ *
  * `storage` says what backs a project right now: 'localStorage' for a
  * browser-only prototype, 'database' once it has been wired to real Eloquent
  * models. Flipping that value doesn't touch this class or the route — the
@@ -70,6 +77,17 @@ final class ProjectLibrary
             'storage' => 'localStorage',
             'frame' => true,
         ],
+        'stem-splitter' => [
+            'title' => 'Stem Splitter',
+            'subtitle' => 'Test build',
+            'eyebrow' => 'Lab 06',
+            'blurb' => 'Split a song into vocals, drums, bass, guitar, piano and the rest with an AI model that runs on this computer — nothing is uploaded.',
+            'accent' => '#EC5C86',
+            'storage' => 'localStorage',
+            'frame' => true,
+            'isolated' => true,
+            'standalone' => true,
+        ],
     ];
 
     /** @return array<string, array<string, string|int|bool>> */
@@ -104,6 +122,24 @@ final class ProjectLibrary
     public function isFramed(string $slug): bool
     {
         return (self::PROJECTS[$slug]['frame'] ?? false) === true;
+    }
+
+    /** Whether the framed page asks the browser for cross-origin isolation. */
+    public function isIsolated(string $slug): bool
+    {
+        return $this->isFramed($slug) && (self::PROJECTS[$slug]['isolated'] ?? false) === true;
+    }
+
+    /** Whether the project opens as a page of its own rather than inside the frame. */
+    public function isStandalone(string $slug): bool
+    {
+        return $this->isFramed($slug) && (self::PROJECTS[$slug]['standalone'] ?? false) === true;
+    }
+
+    /** Where Lab Vault's card for a project leads. */
+    public function url(string $slug): string
+    {
+        return route($this->isStandalone($slug) ? 'lab.frame' : 'lab.project', $slug);
     }
 
     /** The standalone page of a framed project, or null for any other slug. */

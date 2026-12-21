@@ -12,7 +12,7 @@
         @foreach ($projects as $slug => $project)
             {{-- Plain link, not wire:navigate: a project ships its own inline script,
                  which an SPA body swap would not re-run. --}}
-            <a href="{{ route('lab.project', $slug) }}"
+            <a href="{{ $links[$slug] }}"
                style="--accent: {{ $project['accent'] }};"
                class="card group relative overflow-hidden p-6 no-underline text-white
                       transition-[transform,border-color,box-shadow] duration-200

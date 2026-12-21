@@ -6,6 +6,7 @@ use App\Platform\Livewire\Hub\HubPage;
 use App\Platform\Livewire\Settings\SettingsPage;
 use App\Tools\Lab\Http\Controllers\IdpTrackerController;
 use App\Tools\Lab\Http\Controllers\ProjectFrameController;
+use App\Tools\Lab\Http\Controllers\StemSplitterController;
 use App\Tools\Lab\Livewire\ProjectIndex;
 use App\Tools\Lab\Livewire\ProjectViewer;
 use App\Tools\Quiz\Livewire\ImportPage;
@@ -100,6 +101,10 @@ Route::middleware('auth')->group(function () {
             Route::post('/import', [IdpTrackerController::class, 'import'])->name('import');
             Route::post('/reset', [IdpTrackerController::class, 'reset'])->name('reset');
         });
+
+        // Stem Splitter's one server job: a YouTube link's audio, for the page to split.
+        Route::post('/stem-splitter/audio', [StemSplitterController::class, 'audio'])
+            ->middleware('throttle:12,1')->name('stems.audio');
 
         // A standalone project's page, loaded by the frame on its project page.
         Route::get('/{project}/frame', ProjectFrameController::class)->name('frame');

@@ -35,6 +35,13 @@ return [
         ],
     ],
 
+    // Fetches YouTube audio for Lab Vault's Stem Splitter. YouTube now needs a
+    // JavaScript runtime to unlock its streams; "node" or "node:/path/to/node".
+    'ytdlp' => [
+        'binary' => env('YTDLP_BINARY', 'yt-dlp'),
+        'js_runtime' => env('YTDLP_JS_RUNTIME', 'node'),
+    ],
+
     'anthropic' => [
         'key' => env('ANTHROPIC_API_KEY'),
         'model' => env('ANTHROPIC_MODEL', 'claude-sonnet-5'),

@@ -21,6 +21,11 @@ class ProjectViewer extends Component
         abort_unless($projects->exists($project), 404);
 
         $this->slug = $project;
+
+        // A page that opens on its own has nothing to show inside the shell.
+        if ($projects->isStandalone($project)) {
+            $this->redirect($projects->url($project));
+        }
     }
 
     public function render(ProjectLibrary $projects)

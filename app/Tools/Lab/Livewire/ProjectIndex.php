@@ -13,6 +13,7 @@ class ProjectIndex extends Component
     {
         return view('tools.lab.index', [
             'projects' => $projects->all(),
+            'links' => array_map($projects->url(...), array_combine(array_keys($projects->all()), array_keys($projects->all()))),
         ]);
     }
 }
