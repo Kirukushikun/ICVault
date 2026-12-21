@@ -998,10 +998,12 @@ $('gpuChip').querySelector('span').textContent = gpu ? 'Graphics card ready' : '
 $('gpuChip').querySelector('i').classList.toggle('off', !gpu);
 $('coreChip').textContent = isolated ? `${cores} processor cores` : '1 processor core usable';
 
-let engine = gpu ? 'webgpu' : 'wasm';
+// The switch keeps its last position, per browser: which one is faster depends on the computer.
+const ENGINE_KEY = 'stem-splitter-engine';
+let engine = gpu && localStorage.getItem(ENGINE_KEY) !== 'wasm' ? 'webgpu' : 'wasm';
 const engineBtns = [...document.querySelectorAll('[data-engine]')];
 const showEngine = () => engineBtns.forEach(b => b.setAttribute('aria-pressed', b.dataset.engine === engine));
-engineBtns.forEach(b => { b.disabled = b.dataset.engine === 'webgpu' && !gpu; b.onclick = () => { engine = b.dataset.engine; showEngine(); }; });
+engineBtns.forEach(b => { b.disabled = b.dataset.engine === 'webgpu' && !gpu; b.onclick = () => { engine = b.dataset.engine; localStorage.setItem(ENGINE_KEY, engine); showEngine(); }; });
 showEngine();
 
 async function noteModel() {
