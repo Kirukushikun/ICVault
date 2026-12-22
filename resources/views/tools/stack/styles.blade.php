@@ -131,9 +131,14 @@ a.sv-art .sv-m-curve{stroke-dasharray:1 1}
 .sv-btn:hover{color:#fff;border-color:var(--line-2)}
 .sv-btn.danger:hover{color:var(--pink);border-color:rgba(195,7,63,.6)}
 .sv-btn.primary{border-color:transparent;background:var(--grad);color:#fff}
+.sv-icons{display:flex;gap:6px}
+.sv-ico{display:inline-grid;place-items:center;width:32px;height:32px;padding:0}
 .sv-btn:disabled{opacity:.5;cursor:default}
 .stack-vault .sv-in{width:100%;background:var(--field);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:12.5px;color:#fff;transition:border-color .15s}
 .stack-vault .sv-in:focus{outline:none;border-color:var(--color-red)}
+/* The open list is drawn by the browser: without this it is white, under white text. */
+.stack-vault select.sv-in{color-scheme:dark;cursor:pointer}
+.stack-vault select.sv-in option{background:var(--color-card-bg);color:#fff}
 .stack-vault .sv-in::placeholder{color:var(--mute)}
 .sv-edit{padding:16px 20px 20px;display:grid;gap:6px}
 .sv-edit .sv-label:not(:first-child){margin-top:10px}

@@ -21,6 +21,7 @@ class StackStage extends Component
         $index = $stages->search(fn (StackLayer $stage) => $stage->is($this->layer));
 
         return view('tools.stack.stage', [
+            'stages' => $stages,
             'number' => $index,
             'previous' => $stages->get($index - 1),
             'next' => $stages->get($index + 1),

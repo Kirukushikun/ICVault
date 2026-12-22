@@ -78,7 +78,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/layers/{layer}/playbooks', [StackController::class, 'storePlaybook'])->name('playbooks.store');
         Route::patch('/layers/{layer}/playbooks/order', [StackController::class, 'orderPlaybooks'])->name('playbooks.order');
         Route::patch('/playbooks/{playbook}', [StackController::class, 'updatePlaybook'])->name('playbooks.update');
-        Route::delete('/playbooks/{playbook}', [StackController::class, 'destroyPlaybook'])->name('playbooks.destroy');
+        Route::patch('/playbooks/{playbook}/move', [StackController::class, 'movePlaybook'])->name('playbooks.move');
+        Route::delete('/playbooks/{playbook}',[StackController::class, 'destroyPlaybook'])->name('playbooks.destroy');
     });
 
     Route::prefix('lab')->name('lab.')->group(function () {

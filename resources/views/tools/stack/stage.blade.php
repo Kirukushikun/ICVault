@@ -54,6 +54,25 @@
   </form>
 </dialog>
 
+<dialog class="sv-dialog" id="svMove" aria-labelledby="svMoveTitle">
+  <form>
+    <h2 id="svMoveTitle">Move playbook to…</h2>
+    <label><span class="sv-label">Stage</span>
+      <select class="sv-in" name="layer">
+        <option value="">Choose a stage</option>
+        @foreach ($stages as $stage)
+          @unless ($stage->is($layer))
+            <option value="{{ $stage->id }}">{{ sprintf('%02d', $loop->index) }} · {{ $stage->name }}</option>
+          @endunless
+        @endforeach
+      </select>
+      <span class="sv-hint">It goes to the bottom of that stage's list.</span>
+    </label>
+    <div class="sv-err" role="alert"></div>
+    <div class="sv-acts"><button type="button" class="sv-btn">Cancel</button><button type="submit" class="sv-btn primary">Move</button></div>
+  </form>
+</dialog>
+
 @verbatim
 <script>
 (()=>{
@@ -135,7 +154,16 @@ const mayLeave=async()=>!dirty()||await vault.confirm({title:'Discard your unsav
 // The newline after <textarea> and <pre> is the one HTML swallows.
 const editor=f=>`<div class="card sv-doc"><div class="sv-bar"><span>${f?'Edit playbook<small id="svSum" role="status">No changes</small>':'New playbook'}</span><button type="button" class="sv-btn" data-act="cancel">Cancel</button><button type="button" class="sv-btn primary" data-act="save">Save</button></div>
   <div class="sv-edit"><label class="sv-label" for="svName">File name</label><input class="sv-in" id="svName" maxlength="120" placeholder="file-name.md" value="${esc(f?.filename??'')}"><label class="sv-label" for="svText">Content</label><div class="sv-code"><div class="sv-marks" id="svMarks" aria-hidden="true"></div><textarea class="sv-in" id="svText" spellcheck="false" placeholder="Write in Markdown…">\n${esc(f?.content??'')}</textarea></div><div class="sv-gone" id="svGone"></div></div></div>`;
-const reader=f=>`<div class="card sv-doc"><div class="sv-bar"><span>${esc(f.filename)}<small>${updated(f,true)}</small></span><div class="sv-seg"><button type="button" data-mode="preview" aria-pressed="${mode==='preview'}">Preview</button><button type="button" data-mode="raw" aria-pressed="${mode==='raw'}">Raw</button></div><button type="button" class="sv-btn" data-act="copy">Copy</button><button type="button" class="sv-btn" data-act="edit">Edit</button><button type="button" class="sv-btn danger" data-act="delete">Delete</button></div>
+const icons={
+  copy:'<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>',
+  download:'<path d="M12 4v11"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/>',
+  move:'<path d="M4 12h15"/><path d="m14 7 5 5-5 5"/>',
+  edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
+  delete:'<path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/>',
+  check:'<path d="m5 12 5 5 9-10"/>'};
+const svg=n=>`<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[n]}</svg>`;
+const ibtn=(act,label,cls='')=>`<button type="button" class="sv-btn sv-ico ${cls}" data-act="${act}" title="${label}" aria-label="${label}">${svg(act)}</button>`;
+const reader=f=>`<div class="card sv-doc"><div class="sv-bar"><span>${esc(f.filename)}<small>${updated(f,true)}</small></span><div class="sv-seg"><button type="button" data-mode="preview" aria-pressed="${mode==='preview'}">Preview</button><button type="button" data-mode="raw" aria-pressed="${mode==='raw'}">Raw</button></div><div class="sv-icons">${ibtn('copy','Copy')}${ibtn('download','Download as .md')}${ibtn('move','Move to another stage')}${ibtn('edit','Edit')}${ibtn('delete','Delete','danger')}</div></div>
   ${!f.content.trim()?'<div class="sv-none">This file is empty.</div>':mode==='raw'?`<pre class="sv-raw">\n${esc(f.content)}</pre>`:`<div class="sv-md">${f.html}</div>`}</div>`;
 const empty='<label class="sv-up sv-drop"><b>No playbooks yet</b><span>Drop .md files here, click to browse, or use “+ New” to write one.</span><input type="file" accept=".md,.markdown,text/markdown" multiple></label>';
 
@@ -252,6 +280,8 @@ view.addEventListener('click',async e=>{
     case 'edit': show(cur,'edit');$('svText').focus({preventScroll:true}); break;
     case 'cancel': if(await mayLeave())show(cur); break;
     case 'copy': copy(f.content,t); break;
+    case 'download': download(f); break;
+    case 'move': if(await mayLeave()){moveForm.reset();moveForm.querySelector('.sv-err').textContent='';moveDialog.showModal()} break;
     case 'save': save(t); break;
     case 'delete':
       if(!await vault.confirm({title:`Delete "${f.filename}"?`,message:"This can't be undone.",ok:'Delete',danger:true}))return;
@@ -264,9 +294,32 @@ async function copy(text,btn){
   // navigator.clipboard only exists on https or localhost.
   try{await navigator.clipboard.writeText(text)}
   catch(e){const a=document.createElement('textarea');a.value=text;a.style.cssText='position:fixed;opacity:0';document.body.append(a);a.select();ok=document.execCommand('copy');a.remove()}
-  btn.textContent=ok?'Copied':'Blocked';
-  setTimeout(()=>btn.textContent='Copy',1500);
+  const was=btn.innerHTML;
+  btn.innerHTML=ok?svg('check'):'Blocked';
+  setTimeout(()=>btn.innerHTML=was,1500);
 }
+function download(f){
+  const url=URL.createObjectURL(new Blob([f.content],{type:'text/markdown;charset=utf-8'})),a=document.createElement('a');
+  a.href=url;a.download=/\.(md|markdown)$/i.test(f.filename)?f.filename:f.filename+'.md';
+  document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
+/* ---------- moving to another stage ---------- */
+const moveDialog=$('svMove'),moveForm=moveDialog.querySelector('form');
+moveForm.querySelector('[type=button]').onclick=()=>moveDialog.close();
+moveForm.onsubmit=async e=>{
+  e.preventDefault();
+  const f=files[cur],to=moveForm.elements.layer.value;
+  if(!to){moveForm.querySelector('.sv-err').textContent='Choose a stage.';return}
+  try{
+    await api('PATCH',`/playbooks/${f.id}/move`,{layer:+to});
+    moveDialog.close();
+    files.splice(cur,1);show(Math.max(0,cur-1));
+    toast('Moved to '+moveForm.elements.layer.selectedOptions[0].textContent.trim()+'.');
+  }catch(err){moveForm.querySelector('.sv-err').textContent=err.message}
+};
+
 async function save(btn){
   const isNew=mode==='new',body={filename:$('svName').value,content:$('svText').value};
   btn.disabled=true;

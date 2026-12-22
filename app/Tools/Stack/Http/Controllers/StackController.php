@@ -102,6 +102,30 @@ final class StackController
         return response()->noContent();
     }
 
+    /** Moves a playbook to the bottom of another stage's list. */
+    public function movePlaybook(Request $request, StackPlaybook $playbook)
+    {
+        $target = StackLayer::findOrFail($request->validate(['layer' => ['required', 'integer']])['layer']);
+
+        if ($target->is($playbook->layer)) {
+            throw ValidationException::withMessages(['layer' => 'The playbook is already in this stage.']);
+        }
+
+        if ($target->playbooks()->where('filename', $playbook->filename)->exists()) {
+            throw ValidationException::withMessages([
+                'layer' => "{$target->name} already has a playbook called {$playbook->filename}. Rename one first.",
+            ]);
+        }
+
+        // The base query leaves updated_at alone: moving a file doesn't change it.
+        StackPlaybook::whereKey($playbook->id)->toBase()->update([
+            'stack_layer_id' => $target->id,
+            'position' => $target->playbooks()->reorder()->max('position') + 1,
+        ]);
+
+        return response()->noContent();
+    }
+
     public function destroyPlaybook(StackPlaybook $playbook)
     {
         $playbook->delete();
