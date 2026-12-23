@@ -214,6 +214,20 @@
   .lv-title{font:600 22px 'Space Grotesk',sans-serif;color:#fafafa}
   .lv-title span{color:#a1a1aa;font-weight:500;font-size:16px}
   .lv-parts{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+  /* Each part's button: its own colour means you hear it, and the colour fills it as far as
+     its volume. Muted is a plain dark button, its level just a faint shade of its colour. */
+  #lvParts .pill{touch-action:pan-y;user-select:none;cursor:ew-resize;border-color:var(--c);color:#0b0b10;
+    background:linear-gradient(90deg,var(--c) var(--v),#121218 var(--v))}
+  /* the icon goes dark once the colour has filled past it; muted, it keeps its own colour */
+  #lvParts .pill.icon-on:not([aria-pressed=true])>span{color:#0b0b10!important}
+  #lvParts .pill[aria-pressed=true] .ti{color:inherit}
+  #lvParts .pill.low{color:#e4e4e7}
+  #lvParts .pill kbd{background:#0b0b10;border-color:#0b0b10;color:#fff}
+  #lvParts .pill[aria-pressed=true]{border-color:#2e2e38;color:#a1a1aa;background:linear-gradient(90deg,color-mix(in srgb,var(--c) 14%,#121218) var(--v),#121218 var(--v))}
+  #lvParts .pill[aria-pressed=true] kbd{background:transparent;border-color:#3f3f4a;color:#a1a1aa}
+  #lvParts .pill .pct{display:none;font:600 12px 'JetBrains Mono',monospace;min-width:34px;text-align:right}
+  #lvParts .pill.vol-drag .pct{display:inline}
+  #lvParts .pill.vol-drag kbd{display:none}
   /* opened from the main page: a popup holding just the editor and the player */
   #live.as-modal{inset:4vh 3vw;border:1px solid #2e2e38;border-radius:20px;box-shadow:0 0 0 100vmax rgba(0,0,0,.72)}
   #live.as-modal :is(.lv-live,.lv-parts,#lvCount,.lv-back,#lvFollow){display:none}
@@ -234,6 +248,12 @@
   .lv-list{position:relative;flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:120px 0;scrollbar-width:thin;scrollbar-color:#2e2e38 transparent}
   .lv-list button{flex:none;display:block;text-align:left;border:0;border-radius:12px;padding:10px 16px;background:transparent}
   .lv-list button.cur{background:#1f0b12}
+  /* The sung line: a crimson bar down its left edge, its colour fading out to the right.
+     --hit is the drums right now (0 to 1): the bar and the fade warm up a little on each hit. */
+  #live{--hit:0}
+  .lv-list button.cur{border-radius:4px 12px 12px 4px;
+    background:linear-gradient(90deg,rgba(220,20,60,calc(.14 + var(--hit) * .16)),rgba(220,20,60,calc(var(--hit) * .05)) 45%,transparent 80%);
+    box-shadow:inset 3px 0 0 rgba(220,20,60,calc(.55 + var(--hit) * .45))}
   .lv-list .cl{row-gap:8px}
   .lv-list .cl>span{gap:2px}
   .lv-list .cl b{font-size:20px;height:auto;color:#82828c}
@@ -241,8 +261,9 @@
   .lv-list .past .cl em{color:#82828c}
   .lv-list .cur .cl b{color:#fda4af}
   .lv-list .cur .cl em{color:#e4e4e7}
-  .lv-list .cur .cl .now b{color:#fb7185}
+  /* Live mode doesn't light the sounding chord: the line's chords all look the same. */
   .lv-list .cur .cl .now em{color:#fff}
+  .lv-list .cl .now b i:not(.on){opacity:1}
   .lv-empty{flex:1;display:flex;flex-direction:column;justify-content:center;gap:16px;color:#a1a1aa}
   .lv-note{font-size:12px;color:#a1a1aa}
   kbd{font:600 10px 'JetBrains Mono',monospace;text-transform:uppercase;border:1px solid #3f3f4a;border-radius:4px;padding:0 4px;color:#a1a1aa}
@@ -287,7 +308,6 @@
   .ed-chords .ed-end{flex-direction:row;margin:0;padding:0}
   .lv-list button.solo .cl{gap:4px 22px}
   .lv-list button.solo .cl b{font-size:30px}
-  .lv-list button.solo .cur-chord b{color:#fb7185}
   .ed-row{display:flex;align-items:center;gap:2px;color:#71717a}
   .ed-chord.over{border-color:#fb7185!important}
   /* A lyric line in the editor: letter by letter, each chord above the letter it sits on. */
@@ -344,13 +364,25 @@
   }
   @media(min-width:1101px) and (max-width:1500px){.lv-parts>span:first-of-type{display:none}.pill{padding:0 9px;gap:6px}.lv-parts kbd{display:none}}
   /* The lyrics take the height that's left, so the player never drops off the screen. */
-  @media(min-width:901px){
+  @media(min-width:901px),(min-width:740px) and (pointer:coarse){
     #live .lv-main{flex:1 1 0;min-height:0;flex-wrap:nowrap}
     #live .lv-lyrics,#live .ed-side{min-height:0;max-height:none}
     #live .lv-head,#live .lv-foot{flex:none}
   }
+  /* A tablet standing up: a slimmer side panel and less padding, so the lyrics keep most of it. */
+  @media(min-width:740px) and (max-width:900px) and (pointer:coarse){
+    #live{padding:16px 18px;gap:14px}
+    #live .ed-side{flex-basis:250px;padding:14px}
+    #live .lv-lyrics{padding:18px 20px}
+    #live .lv-foot{gap:12px 16px;padding:12px 16px}
+  }
   #live .lv-list .cl em{font-size:calc(clamp(20px,1.8vw,34px) * var(--k,1))}
   #live .lv-list .cl b{font-size:calc(clamp(13px,1.05vw,20px) * var(--k,1))}
+  /* ...and the lyrics a size up from what its width alone would give. */
+  @media(min-width:740px) and (max-width:900px) and (pointer:coarse){
+    #live .lv-list .cl em{font-size:calc(24px * var(--k,1))}
+    #live .lv-list .cl b{font-size:calc(15px * var(--k,1))}
+  }
   .lv-list .cl b{padding-right:.5em}
   /* a line measured, or shrunk, to sit on one row */
   .cl.fit{flex-wrap:nowrap}
@@ -378,12 +410,17 @@
   dialog input{height:40px;padding:0 12px;border-radius:10px;border:1px solid #2e2e38;background:#0b0b10;color:#fafafa;font:500 14px Inter,sans-serif;outline:none}
   dialog input:focus{border-color:#e11d48}
   dialog div{display:flex;justify-content:flex-end;gap:8px}
-  /* A phone or a narrow window is for getting at songs: no splitting, live mode or lyrics editing.
+  /* A phone, tablet standing up or narrow window is for getting at songs: no splitting.
      The same query is SMALL in the script. An error message still shows. */
   .on-small{display:none}
+  /* Live mode (and editing lyrics in it) also works on a tablet standing up, from 740 wide:
+     every iPad. Phones, and narrow windows on a computer, still go without. */
+  @media (max-width:739px), (max-width:900px) and (pointer:fine), (pointer:coarse) and (max-height:500px){
+    #liveBtn,#startSet,#mainEdit{display:none!important}
+  }
   @media (max-width:900px), (pointer:coarse) and (max-height:500px){
     .on-small{display:inline}
-    .on-big,#splitPanel>:not(.err),#splitPanel:has(>.err:empty),#liveBtn,#startSet,#mainEdit,#gpuChip,#coreChip,footer{display:none!important}
+    .on-big,#splitPanel>:not(.err),#splitPanel:has(>.err:empty),#gpuChip,#coreChip,footer{display:none!important}
     #splitPanel{padding:12px 16px}
 
     /* Nothing is downloaded to a phone as files. */
@@ -589,7 +626,7 @@
         <span class="lv-title"><span id="lvTitle" style="color:#fafafa;font-size:22px;font-weight:600"></span> <span id="lvArtist"></span></span>
       </div>
     </div>
-    <div class="lv-parts"><button type="button" class="pill" id="lvScreen" aria-pressed="false" style="margin-right:12px">Lyrics screen</button><span style="font-size:13px;color:#a1a1aa;margin-right:4px">I'm playing</span><span id="lvParts" style="display:contents"></span></div>
+    <div class="lv-parts"><button type="button" class="pill" id="lvScreen" aria-pressed="false" style="margin-right:12px">Lyrics screen</button><span style="font-size:13px;color:#a1a1aa;margin-right:4px">In the mix</span><span id="lvParts" style="display:contents"></span></div>
   </div>
 
   <div class="lv-main">
@@ -1878,7 +1915,7 @@ function levels() {
   tracks.forEach((t, i) => {
     let on = solo ? t.solo : !t.mute, v = t.vol / 100;
     // Live mode: your own parts drop out, and the rest is the backing track.
-    if (liveOn && !modal) { on = !mine.has(t.name); v = backVol / 100; }
+    if (liveOn && !modal) { on = !mine.has(t.name); v = backVol / 100 * partVol(t.name) / 100; }
     t.gain.gain.value = on ? v : 0;
     $('stems').children[i]?.classList.toggle('quiet', !on);
   });
@@ -2431,8 +2468,65 @@ $('lvBody').addEventListener('wheel', letGo, { passive: true });
 $('lvBody').addEventListener('touchmove', letGo, { passive: true });
 $('lvBody').addEventListener('pointerdown', e => { if (e.target.classList.contains('lv-list') && e.offsetX >= e.target.clientWidth) letGo(); });
 function liveParts() {
-  $('lvParts').innerHTML = TRACKS.map((t, k) => `<button type="button" class="pill" data-part="${t.name}" aria-pressed="${mine.has(t.name)}"><span style="display:contents;color:${t.color}">${icon(t.name)}</span>${t.name} <kbd>${KEYS[k]}</kbd></button>`).join('');
+  $('lvParts').innerHTML = TRACKS.map((t, k) => `<button type="button" class="pill" data-part="${t.name}" aria-pressed="${mine.has(t.name)}" style="--c:${t.color};--v:${partVol(t.name)}%" title="Coloured is heard. Click: mute or unmute. Drag sideways or scroll: fill the colour, its volume. Double-click: full volume."><span style="display:contents;color:${t.color}">${icon(t.name)}</span>${t.name} <kbd>${KEYS[k]}</kbd><b class="pct">${partVol(t.name)}%</b></button>`).join('');
+  $('lvParts').querySelectorAll('[data-part]').forEach(tint);
 }
+
+// Each part's own volume in live mode, on top of Backing; its colour fills its button that far.
+// Kept on this device for every song.
+const VOL_KEY = 'stems.liveVol';
+const partVols = JSON.parse(localStorage.getItem(VOL_KEY) || '{}');
+const partVol = name => partVols[name] ?? 100;
+function setPartVol(b, v) {
+  v = Math.round(Math.max(0, Math.min(100, v)));
+  // Turning a muted part up brings it back in.
+  const name = b.dataset.part;
+  if (v > partVol(name) && mine.has(name)) { mine.delete(name); b.setAttribute('aria-pressed', 'false'); }
+  partVols[name] = v;
+  localStorage.setItem(VOL_KEY, JSON.stringify(partVols));
+  b.style.setProperty('--v', `${v}%`);
+  tint(b);
+  b.querySelector('.pct').textContent = `${v}%`;
+  levels();
+}
+// Light or dark, by what's behind it: the name goes dark once the colour reaches past its
+// middle, the icon once the colour has covered it.
+function tint(b) {
+  const v = partVol(b.dataset.part), w = b.clientWidth || 1, ic = b.querySelector('.ti');
+  // The name sits between the icon and the button's right padding.
+  const label = (ic.offsetLeft + ic.offsetWidth + w - parseFloat(getComputedStyle(b).paddingRight)) / 2;
+  b.classList.toggle('icon-on', v / 100 * w >= ic.offsetLeft + ic.offsetWidth);
+  b.classList.toggle('low', v / 100 * w < label);
+}
+let volDrag = null, volMoved = false;
+$('lvParts').addEventListener('pointerdown', e => {
+  const b = e.target.closest('[data-part]');
+  if (!b || e.button > 0) return;
+  volDrag = { b, x: e.clientX, from: partVol(b.dataset.part), id: e.pointerId };
+  volMoved = false;
+});
+addEventListener('pointermove', e => {
+  if (!volDrag || e.pointerId !== volDrag.id) return;
+  const dx = e.clientX - volDrag.x;
+  if (!volMoved && Math.abs(dx) < 5) return;
+  if (!volMoved) { volMoved = true; volDrag.b.setPointerCapture(e.pointerId); volDrag.b.classList.add('vol-drag'); }
+  // The button's own width is the whole range.
+  setPartVol(volDrag.b, volDrag.from + dx / volDrag.b.clientWidth * 100);
+});
+const volDone = () => { if (volDrag) volDrag.b.classList.remove('vol-drag'); volDrag = null; };
+addEventListener('pointerup', volDone);
+addEventListener('pointercancel', volDone);
+// A drag isn't a tap: the click after it doesn't mute.
+$('lvParts').addEventListener('click', e => { if (volMoved) { volMoved = false; e.stopImmediatePropagation(); } }, true);
+$('lvParts').addEventListener('wheel', e => {
+  const b = e.target.closest('[data-part]');
+  if (!b) return;
+  e.preventDefault();
+  setPartVol(b, partVol(b.dataset.part) + (e.deltaY < 0 ? 5 : -5));
+  b.classList.add('vol-drag'); clearTimeout(b.volTimer);
+  b.volTimer = setTimeout(() => b.classList.remove('vol-drag'), 700);
+}, { passive: false });
+$('lvParts').addEventListener('dblclick', e => { const b = e.target.closest('[data-part]'); if (b) setPartVol(b, 100); });
 
 // Puts the chords over the words. The lyrics are timed by line, not word, so each word's
 // time is a guess spread evenly over how long the line is likely sung for.
@@ -2571,8 +2665,50 @@ function liveBuild() {
   show();
 }
 
+// The drum pulse. The drum track's loudness, worked out once per song from its audio (so it
+// works whether the drums are muted or not); the sung line pulses with it.
+const PULSE_FPS = 100;  // a hundredth of a second each
+let drumEnv = null;
+function drumEnvelope() {
+  const tr = tracks.find(x => x.name === 'Drums');
+  if (!tr) return null;
+  if (drumEnv?.buffer === tr.buffer) return drumEnv;
+  const b = tr.buffer, step = Math.round(b.sampleRate / PULSE_FPS), n = Math.ceil(b.length / step);
+  const chans = Array.from({ length: b.numberOfChannels }, (_, c) => b.getChannelData(c));
+  const env = new Float32Array(n);
+  for (let f = 0; f < n; f++) {
+    let top = 0;
+    for (const d of chans) for (let i = f * step, end = Math.min(b.length, i + step); i < end; i++) { const v = Math.abs(d[i]); if (v > top) top = v; }
+    env[f] = top;
+  }
+  // Scaled to the loud hits of this song, so a quiet drummer still fills the strip.
+  const sorted = [...env].sort((a, c) => a - c), loud = sorted[Math.floor(n * 0.98)] || 1;
+  for (let f = 0; f < n; f++) env[f] = Math.min(1, env[f] / loud);
+  return drumEnv = { buffer: b, env };
+}
+function drawPulse(t) {
+  const d = drumEnvelope();
+  if (!d) return;
+  // What you hear lags the clock by the speakers' own delay.
+  lineBeat(d, play ? t - (ac.outputLatency || ac.baseLatency || 0) : t);
+}
+// The line being sung pulses with the drums too, where your eyes already are: its background
+// flares crimson on a hit and settles straight back. Just a number for the CSS to use.
+const lineHit = { level: 0, at: 0, shown: -1 };
+function lineBeat(d, heard) {
+  let v = 0;
+  if (play) for (let f = Math.max(0, Math.floor((heard - 0.02) * PULSE_FPS)), end = Math.min(d.env.length, Math.ceil((heard + 0.01) * PULSE_FPS)); f < end; f++) if (d.env[f] > v) v = d.env[f];
+  v = v > 0.3 ? v * v : 0;  // the hits only, not the cymbal wash
+  const clock = performance.now() / 1000, dt = Math.min(0.1, clock - (lineHit.at || clock));
+  lineHit.level = play ? Math.max(v, lineHit.level * Math.exp(-dt / 0.12)) : 0;  // paused: no flare left hanging
+  lineHit.at = clock;
+  const k = lineHit.level < 0.01 ? 0 : +lineHit.level.toFixed(2);
+  if (k !== lineHit.shown) { lineHit.shown = k; $('live').style.setProperty('--hit', k); }
+}
+
 function liveShow(t) {
   $('lvTime').textContent = fmt(t);
+  drawPulse(t);
   if (document.activeElement !== $('lvSeek')) $('lvSeek').value = length ? t / length * 1000 : 0;
   const i = found.segs.findIndex(g => t >= g.start && t < g.end);
   // Which section and line we're in.
