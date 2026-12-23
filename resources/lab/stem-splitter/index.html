@@ -2118,7 +2118,18 @@ $('lvParts').onclick = e => {
   if (b) togglePart(b.dataset.part);
 };
 $('lvBody').onclick = e => { const b = !editing && e.target.closest('[data-at]'); if (b) seek(+b.dataset.at); };
-$('lvSecs').onclick = e => { const b = e.target.closest('[data-at]'); if (b) seek(+b.dataset.at); };
+$('lvSecs').onclick = e => {
+  const b = e.target.closest('[data-at]');
+  if (!b) return;
+  seek(+b.dataset.at);
+  if (!editing) return;
+  // In the editor the button also takes you to that section's place in the lyrics.
+  const k = live.sections[+b.dataset.sec]?.k;
+  setFollow(true);
+  editLi = live.lines.findLastIndex(l => l.s <= +b.dataset.at + 0.05);
+  const mark = k === undefined ? null : $('lvBody').querySelector(`.ed-mark[data-k="${k}"]`);
+  if (mark) editScroll(mark); else if (k === undefined) $('lvBody').querySelector('.lv-list')?.scrollTo({ top: 0 });
+};
 
 // Beside the lyrics: the setlist or the whole library, to jump to any song.
 let liveTab = 'set';
@@ -2154,11 +2165,17 @@ function setFollow(on) {
   if (follow === on) return;
   follow = on;
   $('lvFollow').setAttribute('aria-pressed', on);
-  if (on) { liveKey = ''; show(); }
+  if (on) { liveKey = ''; editLi = -2; show(); }
 }
 $('lvFollow').onclick = e => { setFollow(!follow); e.currentTarget.blur(); };
-// Scrolling by hand (wheel, finger, scrollbar or keys) lets go.
-const letGo = () => { if (!editing) setFollow(false); };
+// Scrolling by hand (wheel, finger, scrollbar or keys) lets go, in the editor too.
+const letGo = () => setFollow(false);
+// In the editor, brings a row to the middle of the sheet: smoothly while playing.
+let editLi = -2;
+function editScroll(row) {
+  const list = $('lvBody').querySelector('.lv-list');
+  if (list && row) list.scrollTo({ top: row.offsetTop - list.clientHeight / 2 + row.offsetHeight / 2, behavior: play ? 'smooth' : 'auto' });
+}
 $('lvBody').addEventListener('wheel', letGo, { passive: true });
 $('lvBody').addEventListener('touchmove', letGo, { passive: true });
 $('lvBody').addEventListener('pointerdown', e => { if (e.target.classList.contains('lv-list') && e.offsetX >= e.target.clientWidth) letGo(); });
@@ -2299,7 +2316,11 @@ function liveShow(t) {
   const segOn = li >= 0 ? L[li].segs.findIndex(s => t >= s.at && t < s.to) : -1;
   // While editing, the sheet is only redrawn after a change, so nothing moves under the pointer.
   const key = editing ? `edit|${shiftBy}` : `${li}|${segOn}|${subOn(L[li], segOn, t)}|${shiftBy}|${i}|${secIdx}|${aloneAt(t, live.sections[secIdx])}`;
-  if (editing) [...$('lvBody').querySelectorAll('.ed-line')].forEach(el => el.classList.toggle('cur', +el.dataset.n === live.lines[li]?.n));
+  if (editing) {
+    [...$('lvBody').querySelectorAll('.ed-line')].forEach(el => el.classList.toggle('cur', +el.dataset.n === live.lines[li]?.n));
+    // Follow the song down the sheet, until you scroll by hand.
+    if (follow && li !== editLi) { editLi = li; editScroll($('lvBody').querySelector('.ed-line.cur')); }
+  }
   if (key === liveKey) return;
   liveKey = key;
   editing ? editSheet(li) : liveLyrics(t, li);
@@ -2607,7 +2628,13 @@ $('lvBody').addEventListener('click', e => {
   if (!line) return;
   const n = +line.dataset.n, cell = e.target.closest('.ed-w'), w = +cell?.dataset.w, act = e.target.closest('[data-do]')?.dataset.do;
   selLine = n >= 0 ? n : null;
-  if (act === 'play') { seek(sheetLines()[n].s + delay()); return redraw(); }
+  if (act === 'play') {
+    seek(sheetLines()[n].s + delay());
+    setFollow(true);
+    editLi = live.lines.findLastIndex(l => l.n === n);
+    redraw();
+    return editScroll($('lvBody').querySelector(`.ed-line[data-n="${n}"]`));
+  }
   if (act === 'early' || act === 'late') return setStart(n, sheetLines()[n].s + (act === 'early' ? -0.25 : 0.25));
   if (act === 'now') return startsNow(n, false);
   const chip = e.target.closest('.ed-chord');
