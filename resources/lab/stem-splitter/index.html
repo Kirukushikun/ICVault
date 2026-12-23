@@ -99,6 +99,8 @@
   .go{flex:1 0 auto;height:48px;padding:0 24px;border:0;border-radius:12px;background:#be123c;color:#fff;font-size:15px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px}
   .go:hover:not(:disabled){background:#e11d48}
   .opts{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px}
+  .opts-end{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px}
+  .opts-end .side-note:empty{display:none}
   .runon{display:inline-flex;align-items:center;gap:10px;color:#a1a1aa;font-size:13px}
   .segs{display:inline-flex;padding:3px;background:#0b0b10;border:1px solid #26262f;border-radius:10px}
   .seg{border:0;background:transparent;color:#a1a1aa;font-size:13px;font-weight:600;padding:0 14px;height:34px;border-radius:8px}
@@ -413,6 +415,26 @@
   /* A phone, tablet standing up or narrow window is for getting at songs: no splitting.
      The same query is SMALL in the script. An error message still shows. */
   .on-small{display:none}
+  /* Splitting on the computer from a phone or tablet: its panel shows on those only. */
+  .panel.remote{display:none;gap:12px}
+  @media (max-width:900px), (pointer:coarse){.panel.remote{display:flex}}
+  .r-station{display:flex;align-items:center;gap:8px;font-size:12px;color:#a1a1aa;line-height:1.4}
+  .r-station i{flex:none;width:8px;height:8px;border-radius:50%;background:#52525b}
+  .r-station.on i{background:#34d399;box-shadow:0 0 8px rgba(52,211,153,.6)}
+  .r-list{list-style:none;display:flex;flex-direction:column;gap:6px}
+  .r-list:empty{display:none}
+  .r-list li{display:flex;align-items:center;gap:10px;padding:8px 6px 8px 12px;border-radius:10px;background:#0b0b10;border:1px solid #1f1f27}
+  .r-list .txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;text-align:left;border:0;background:transparent;color:inherit;padding:0}
+  .r-list .t1{font-size:14px;font-weight:600;color:#fafafa;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .r-list .t2{font-size:12px;color:#a1a1aa}
+  .r-list .failed .t2{color:#fda4af}
+  .r-list .done .t2{color:#34d399}
+  .r-list .bar{height:3px;border-radius:3px;background:#26262f;overflow:hidden}
+  .r-list .bar i{display:block;height:100%;background:#be123c;transition:width .4s}
+  .r-list li>button:last-child{flex:none;width:32px;height:32px;display:flex;align-items:center;justify-content:center;border:0;border-radius:8px;background:transparent;color:#a1a1aa}
+  #station[aria-pressed=true]{border-color:#059669;color:#34d399}
+  #station .dot{width:8px;height:8px;border-radius:50%;background:#52525b}
+  #station[aria-pressed=true] .dot{background:#34d399;box-shadow:0 0 8px rgba(52,211,153,.6)}
   /* Live mode (and editing lyrics in it) also works on a tablet standing up, from 740 wide:
      every iPad. Phones, and narrow windows on a computer, still go without. */
   @media (max-width:739px), (max-width:900px) and (pointer:fine), (pointer:coarse) and (max-height:500px){
@@ -484,7 +506,7 @@
     <div class="intro">
       <div class="eyebrow">LAB · TEST BUILD</div>
       <h1>Stem Splitter</h1>
-      <p class="lede"><span class="on-big">Split any song into vocals, drums, bass, guitar, piano and the rest, then play along with its chords. Everything runs on your computer.</span><span class="on-small">Play your split songs and follow their chords. To split a new song or use live mode, open this page on a computer.</span></p>
+      <p class="lede"><span class="on-big">Split any song into vocals, drums, bass, guitar, piano and the rest, then play along with its chords. Everything runs on your computer.</span><span class="on-small">Play your split songs and follow their chords. Send a YouTube link to split on your computer: it splits there and the song appears here.</span></p>
     </div>
     <div class="chips"><span class="chip" id="gpuChip"><i></i><span></span></span><span class="chip" id="coreChip"></span><a class="chip" href="/settings/lab.stem-splitter" aria-label="Stem Splitter settings"><svg width="14" height="14" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg>Settings</a></div>
   </header>
@@ -504,7 +526,11 @@
             <button type="button" class="seg" data-engine="wasm" aria-pressed="false">Processor</button>
           </div>
         </div>
-        <label class="ghost" style="cursor:pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/></svg>Upload a file instead<input type="file" id="file" accept="audio/*,video/*" class="hidden"></label>
+        <div class="opts-end">
+          <span class="side-note" id="stationNote"></span>
+          <button type="button" class="ghost" id="station" aria-pressed="false" title="Splits the links you send from your phone or tablet, while this page stays open"><span class="dot"></span>Splitting station</button>
+          <label class="ghost" style="cursor:pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/></svg>Upload a file instead<input type="file" id="file" accept="audio/*,video/*" class="hidden"></label>
+        </div>
       </div>
       <div class="steps" id="steps">
         <div class="step"><div class="track-bar"><i></i></div><span>1 · Get the audio</span></div>
@@ -513,6 +539,20 @@
       </div>
       <button type="button" class="ghost warn hidden" id="stopSplit" style="align-self:flex-start">Stop splitting</button>
       <div class="err" id="err" role="alert"></div>
+    </section>
+
+    <!-- A phone or tablet sends links to the computer, which splits them and saves the songs here. -->
+    <section class="panel remote" id="remotePanel">
+      <form class="get" id="rGet">
+        <label class="field">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
+          <input type="url" id="rUrl" placeholder="Paste a YouTube link" autocomplete="off" spellcheck="false" aria-label="YouTube link to split on your computer">
+        </label>
+        <button type="submit" class="go" id="rGo">Split on my PC</button>
+      </form>
+      <p class="r-station" id="rStation"><i></i><span></span></p>
+      <ul class="r-list" id="rList"></ul>
+      <div class="err" id="rErr" role="alert"></div>
     </section>
 
   <div class="cols">
@@ -1645,7 +1685,8 @@ async function fromFile(j) {
 /* ---------- the queue: one song splits at a time ---------- */
 let job = null;
 function enqueue(j) {
-  Object.assign(j, { id: crypto.randomUUID(), pct: 0, status: 'Waiting to split', ctl: new AbortController() });
+  // A link sent from a phone keeps the id it was sent with: the song is saved under it.
+  Object.assign(j, { id: j.id || crypto.randomUUID(), pct: 0, status: 'Waiting to split', ctl: new AbortController() });
   queue.push(j);
   renderLibrary();
   if (!job) runQueue();
@@ -1672,7 +1713,11 @@ async function runQueue() {
     try { await work(job); }
     catch (e) {
       // Stopped on purpose: clear the progress, and it isn't a failure.
-      if (job.ctl.signal.aborted) { resetSteps(); queue.shift(); renderLibrary(); continue; }
+      if (job.ctl.signal.aborted) {
+        // Stopped here, not cancelled from the phone: the phone is told.
+        if (job.remote && !job.cancelled) tellQueue(job, { status: 'failed', error: 'Stopped on the computer.' });
+        resetSteps(); queue.shift(); renderLibrary(); continue;
+      }
       console.error(e);
       const at = stepEls.findIndex(el => el.querySelector('i').style.width !== '100%');
       if (at >= 0) step(at, 0, ['Get the audio', 'Split', 'Chords and save'][at]);
@@ -1680,6 +1725,7 @@ async function runQueue() {
       const msg = splitting ? `Splitting failed: ${e.message || e}` + (job.engine === 'webgpu' ? '\nTry running on the processor instead.' : '') : (e.message || String(e));
       $('err').textContent = `${job.title}: ${msg}`;
       failures.push({ id: job.id, title: job.title, error: msg.split('\n')[0] });
+      if (job.remote) tellQueue(job, { status: 'failed', error: msg.split('\n')[0].slice(0, 290) });
     }
     queue.shift();
     renderLibrary();
@@ -1724,6 +1770,14 @@ function inWorker(j, audio) {
 }
 
 async function work(j) {
+  // Sent from a phone: its progress goes back every few seconds, and it stops if cancelled there.
+  if (j.remote) {
+    const report = () => tellQueue(j, { status: 'splitting', progress: Math.round(100 * j.pct), title: j.title === 'YouTube link' ? null : j.title });
+    report(); j.reporter = setInterval(report, 3000);
+  }
+  try { await workOn(j); } finally { clearInterval(j.reporter); }
+}
+async function workOn(j) {
   resetSteps();
   $('err').textContent = '';
   j.engine = engine; j.status = 'Starting…'; renderLibrary();
@@ -1760,6 +1814,14 @@ async function work(j) {
   step(2, 1, `${chords.segs.some(g => g.root >= 0) ? 'Chords found' : 'No chords found'}, saved <small>(${mb(meta.bytes)})</small>`);
   // Opens it straight away unless another song is already open.
   if (!current && !opening) openSong(meta.id);
+  // Sent from a phone: it goes to the server, then the phone hears it's ready.
+  if (j.remote) {
+    j.status = 'Saving to the server…'; updateJobRow();
+    saveToServer(meta);
+    await sending;
+    if (!meta.vm) throw new Error("Split, but it couldn't be saved to the server.");
+    await tellQueue(j, { status: 'done', title: meta.title });
+  }
 }
 
 $('get').onsubmit = e => {
@@ -1778,6 +1840,143 @@ $('file').onchange = e => {
   e.target.value = '';
   if (file) enqueue({ file, title: file.name.replace(/\.[^.]+$/, ''), artist: '' });
 };
+
+/* ---------- splitting on the computer, from a phone or tablet ---------- */
+// The phone puts a link in a queue on the server. The computer, as a splitting station,
+// asks for the next one every few seconds, splits it like any other, saves the song to the
+// server under the link's id, and says so. The phone shows how far along each one is.
+async function askQueue(path = '', options = {}) {
+  let res;
+  try {
+    res = await fetch('/lab/stem-splitter/queue' + path, { ...options, headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-XSRF-TOKEN': xsrf(), ...options.headers } });
+  } catch { throw new Error("Couldn't reach the server."); }
+  if (res.ok) return res.json().catch(() => ({}));
+  const data = await res.json().catch(() => null);
+  throw Object.assign(new Error(res.status === 419 || res.status === 401 ? 'Your session expired. Go back to ICVault, log in again, then reopen this page.'
+    : data?.errors ? Object.values(data.errors)[0][0] : data?.message || `The server answered with an error (${res.status}).`), { status: res.status });
+}
+
+// The station's side. Cancelled on the phone (gone, or no longer this station's): stop.
+async function tellQueue(j, body) {
+  // How it ended is worth a few tries: lost, the server would think it dropped and split it again.
+  for (let tries = body.status === 'splitting' ? 1 : 4, k = 1; ; k++) {
+    try { return await askQueue(`/${j.id}`, { method: 'PATCH', body: JSON.stringify(body) }); }
+    catch (e) {
+      if (e.status === 404 || e.status === 409) {
+        if (body.status === 'splitting' && !j.ctl.signal.aborted) { j.cancelled = true; abort(j.id); }
+        return;
+      }
+      if (k >= tries || (e.status && e.status < 500)) return console.warn('[stem-splitter] queue not told:', e.message);
+      await new Promise(ok => setTimeout(ok, 1000 * 2 ** k));
+    }
+  }
+}
+const STATION_KEY = 'stems.station';
+let station = false, stationTimer = 0, stationAsking = false, wake = null;
+async function stationTick() {
+  if (!station || SMALL.matches || stationAsking) return;
+  // Busy with a song already: the next link waits its turn.
+  if (job || queue.length) return stationShow();
+  stationAsking = true;
+  try {
+    const { request } = await askQueue('/claim', { method: 'POST' });
+    if (request && station) enqueue({ url: request.url, title: 'YouTube link', artist: '', id: request.id, remote: true });
+    stationShow();
+  } catch (e) {
+    $('stationNote').textContent = e.message;
+  } finally { stationAsking = false; }
+}
+function stationShow() {
+  const remote = job?.remote;
+  $('stationNote').textContent = !station ? ''
+    : remote ? 'Splitting a link from your phone or tablet.'
+    : job ? 'Links from your phone or tablet wait until this one is done.'
+    : 'Waiting for links from your phone or tablet. Keep this page open.';
+}
+async function setStation(on) {
+  station = on;
+  localStorage.setItem(STATION_KEY, on ? '1' : '0');
+  $('station').setAttribute('aria-pressed', on);
+  clearInterval(stationTimer);
+  if (on) {
+    stationTimer = setInterval(stationTick, 5000);
+    stationTick();
+    // Keeps the screen, and so the computer, awake while it waits.
+    try { wake = await navigator.wakeLock?.request('screen'); } catch { wake = null; }
+  } else { wake?.release().catch(() => {}); wake = null; }
+  stationShow();
+}
+$('station').onclick = () => setStation(!station);
+// The screen lock lets go when the tab is hidden; it's asked for again on return.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && station && (!wake || wake.released)) navigator.wakeLock?.request('screen').then(w => { wake = w; }).catch(() => {});
+});
+if (localStorage.getItem(STATION_KEY) === '1' && !SMALL.matches) setStation(true);
+
+// The phone's side.
+let remoteList = [], remoteTimer = 0;
+const remoteShown = () => matchMedia('(max-width:900px), (pointer:coarse)').matches;
+async function refreshQueue() {
+  if (!remoteShown() || document.hidden) return;
+  try {
+    const { requests, station: on } = await askQueue('');
+    const wasDone = new Set(remoteList.filter(r => r.status === 'done').map(r => r.id));
+    remoteList = requests;
+    $('rStation').classList.toggle('on', on);
+    $('rStation').querySelector('span').textContent = on
+      ? 'Your computer is ready to split.'
+      : 'Your computer isn’t listening. Links wait until you open the Stem Splitter there and turn on Splitting station.';
+    // A song just finished: it's in the library now.
+    if (requests.some(r => r.status === 'done' && !wasDone.has(r.id))) refreshServer();
+    renderQueue();
+  } catch (e) { $('rErr').textContent = e.message; }
+  // Quick while something is on the go, slow otherwise.
+  clearTimeout(remoteTimer);
+  remoteTimer = setTimeout(refreshQueue, remoteList.some(r => r.status === 'waiting' || r.status === 'splitting') ? 3000 : 15000);
+}
+function renderQueue() {
+  $('rList').innerHTML = remoteList.map(r => {
+    const name = r.title || r.url.replace(/^https?:\/\/(www\.)?/, '');
+    const text = r.status === 'waiting' ? 'Waiting for your computer'
+      : r.status === 'splitting' ? `Splitting on your computer… ${r.progress}%`
+      : r.status === 'done' ? 'Ready. Tap to open.' : r.error || 'Splitting failed.';
+    const body = `<span class="t1">${esc(name)}</span><span class="t2">${esc(text)}</span>${r.status === 'splitting' || r.status === 'waiting' ? `<span class="bar"><i style="width:${r.progress}%"></i></span>` : ''}`;
+    return `<li class="${r.status}">${r.status === 'done' ? `<button type="button" class="txt" data-open-song="${r.id}">${body}</button>` : `<span class="txt">${body}</span>`}
+      <button type="button" data-drop-req="${r.id}" aria-label="${r.status === 'waiting' || r.status === 'splitting' ? 'Cancel' : 'Clear'} ${esc(name)}">${CROSS}</button></li>`;
+  }).join('');
+}
+$('rList').onclick = async e => {
+  const open = e.target.closest('[data-open-song]'), drop = e.target.closest('[data-drop-req]');
+  if (open) {
+    if (!library.some(m => m.id === open.dataset.openSong)) await refreshServer();
+    if (library.some(m => m.id === open.dataset.openSong)) openSong(open.dataset.openSong);
+    else $('rErr').textContent = "That song isn't on the server any more.";
+  }
+  if (drop) {
+    remoteList = remoteList.filter(r => r.id !== drop.dataset.dropReq); renderQueue();
+    await askQueue(`/${drop.dataset.dropReq}`, { method: 'DELETE' }).catch(err => { if (err.status !== 404) $('rErr').textContent = err.message; });
+    refreshQueue();
+  }
+};
+$('rGet').onsubmit = async e => {
+  e.preventDefault();
+  const url = $('rUrl').value.trim();
+  if (!url) { $('rUrl').focus(); return; }
+  $('rErr').textContent = '';
+  // A song already split just opens.
+  const vid = url.match(/(?:v=|youtu\.be\/|\/(?:shorts|embed|live|v)\/)([\w-]{11})/)?.[1];
+  const have = vid && library.find(m => m.from && m.from.includes(vid));
+  if (have) { $('rUrl').value = ''; openSong(have.id); return; }
+  $('rGo').disabled = true;
+  try {
+    await askQueue('', { method: 'POST', body: JSON.stringify({ url }) });
+    $('rUrl').value = '';
+    refreshQueue();
+  } catch (err) { $('rErr').textContent = err.message; }
+  finally { $('rGo').disabled = false; }
+};
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshQueue(); });
+refreshQueue();
 
 const SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const FLAT = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];

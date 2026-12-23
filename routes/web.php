@@ -7,6 +7,7 @@ use App\Platform\Livewire\Settings\SettingsPage;
 use App\Tools\Lab\Http\Controllers\IdpTrackerController;
 use App\Tools\Lab\Http\Controllers\ProjectFrameController;
 use App\Tools\Lab\Http\Controllers\StemSongController;
+use App\Tools\Lab\Http\Controllers\StemSplitQueueController;
 use App\Tools\Lab\Http\Controllers\StemSplitterController;
 use App\Tools\Lab\Livewire\ProjectIndex;
 use App\Tools\Lab\Livewire\ProjectViewer;
@@ -106,6 +107,15 @@ Route::middleware('auth')->group(function () {
         // A YouTube link's audio, for the Stem Splitter page to split.
         Route::post('/stem-splitter/audio', [StemSplitterController::class, 'audio'])
             ->middleware('throttle:12,1')->name('stems.audio');
+
+        // Links sent from a phone or tablet, for the computer's splitting station to split.
+        Route::prefix('stem-splitter/queue')->name('stems.queue.')->whereUuid('uuid')->group(function () {
+            Route::get('/', [StemSplitQueueController::class, 'index'])->name('index');
+            Route::post('/', [StemSplitQueueController::class, 'store'])->middleware('throttle:20,1')->name('store');
+            Route::post('/claim', [StemSplitQueueController::class, 'claim'])->name('claim');
+            Route::patch('/{uuid}', [StemSplitQueueController::class, 'update'])->name('update');
+            Route::delete('/{uuid}', [StemSplitQueueController::class, 'destroy'])->name('destroy');
+        });
 
         // Songs the page has split and saved here, to open on any device.
         Route::prefix('stem-splitter/songs')->name('stems.songs.')->whereUuid('uuid')->group(function () {
