@@ -1955,6 +1955,37 @@ function barsOf(l, r) {
   }
   return list;
 }
+// Compresses one stereo track to Opus. The splitter has its own copy of this inside the worker,
+// where this page's functions can't be reached.
+async function pack(l, r) {
+  const parts = [], sizes = [];
+  let config = null, failed = null;
+  const enc = new AudioEncoder({
+    output: (chunk, info) => {
+      const d = new Uint8Array(chunk.byteLength); chunk.copyTo(d);
+      parts.push(d); sizes.push(d.length);
+      if (info?.decoderConfig && !config) config = info.decoderConfig;
+    },
+    error: e => { failed = e; },
+  });
+  enc.configure({ codec: 'opus', sampleRate: RATE, numberOfChannels: 2, bitrate: OPUS_BITRATE });
+  for (let i = 0; i < l.length; i += RATE) {
+    const n = Math.min(RATE, l.length - i), data = new Float32Array(n * 2);
+    data.set(l.subarray(i, i + n)); data.set(r.subarray(i, i + n), n);
+    enc.encode(new AudioData({ format: 'f32-planar', sampleRate: RATE, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round(i / RATE * 1e6), data }));
+    if (enc.encodeQueueSize > 8) await new Promise(ok => enc.addEventListener('dequeue', ok, { once: true }));
+  }
+  await enc.flush(); enc.close();
+  if (failed || !config) throw new Error(`Couldn't compress the track to save it (${failed?.message || 'no encoder'}).`);
+  const bytes = new Uint8Array(sizes.reduce((a, b) => a + b, 0));
+  for (let i = 0, o = 0; i < parts.length; o += parts[i].length, i++) bytes.set(parts[i], o);
+  const desc = config.description;
+  return {
+    bytes, sizes: Uint32Array.from(sizes),
+    config: { codec: config.codec, sampleRate: config.sampleRate, numberOfChannels: config.numberOfChannels,
+      ...(desc ? { description: new Uint8Array(ArrayBuffer.isView(desc) ? desc.buffer.slice(desc.byteOffset, desc.byteOffset + desc.byteLength) : desc) } : {}) },
+  };
+}
 async function addRhythm(file) {
   const song = current;
   if (!song || !file) return;
