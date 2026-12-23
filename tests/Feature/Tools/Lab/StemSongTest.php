@@ -148,6 +148,57 @@ class StemSongTest extends TestCase
         Storage::disk('local')->assertMissing($song->path());
     }
 
+    public function test_a_rhythm_part_sent_in_pieces_comes_back_exactly_and_can_be_replaced(): void
+    {
+        $song = $this->saved($this->user);
+        $clip = random_bytes(2500);
+
+        $this->getJson(route('lab.stems.songs.rhythm', self::ID))->assertNotFound();
+        $this->rhythm(0, 2500, substr($clip, 0, 1000))->assertOk()->assertJson(['received' => 1000]);
+        // One that would leave a hole is not written.
+        $this->rhythm(2000, 2500, 'zz')->assertJson(['received' => 1000]);
+        $this->rhythm(1000, 2500, substr($clip, 1000))->assertJson(['received' => 2500]);
+        $this->assertSame($clip, $this->get(route('lab.stems.songs.rhythm', self::ID))->assertOk()->streamedContent());
+
+        // Sending from 0 starts it over: a replacement, even a shorter one.
+        $this->rhythm(0, 4, 'abcd')->assertJson(['received' => 4]);
+        $this->assertSame('abcd', Storage::disk('local')->get($song->rhythmPath()));
+        // The song's own audio is untouched.
+        $this->assertSame('audio', Storage::disk('local')->get($song->path()));
+
+        $this->deleteJson(route('lab.stems.songs.rhythm.destroy', self::ID))->assertNoContent();
+        Storage::disk('local')->assertMissing($song->rhythmPath());
+        Storage::disk('local')->assertExists($song->path());
+    }
+
+    public function test_a_rhythm_part_too_large_or_longer_than_announced_is_refused(): void
+    {
+        $this->saved($this->user);
+
+        $this->rhythm(0, StemSongStore::MAX_RHYTHM_BYTES + 1, 'x')->assertUnprocessable();
+        $this->rhythm(0, 0, 'x')->assertUnprocessable();
+        $this->rhythm(0, 3, 'abcdef')->assertUnprocessable();
+        $this->assertSame('', Storage::disk('local')->get(StemSong::first()->rhythmPath()));
+    }
+
+    public function test_a_rhythm_part_needs_a_finished_song_of_your_own_and_goes_with_it(): void
+    {
+        $this->begin(bytes: 30);
+        $this->rhythm(0, 3, 'abc')->assertNotFound();
+
+        StemSong::query()->delete();
+        $this->saved(User::factory()->create());
+        $this->rhythm(0, 3, 'abc')->assertNotFound();
+        $this->getJson(route('lab.stems.songs.rhythm', self::ID))->assertNotFound();
+        $this->deleteJson(route('lab.stems.songs.rhythm.destroy', self::ID))->assertNotFound();
+
+        StemSong::query()->delete();
+        $song = $this->saved($this->user);
+        $this->rhythm(0, 3, 'abc')->assertOk();
+        $this->deleteJson(route('lab.stems.songs.destroy', self::ID))->assertNoContent();
+        Storage::disk('local')->assertMissing($song->rhythmPath());
+    }
+
     public function test_an_upload_nobody_finished_is_cleared_a_day_later(): void
     {
         $this->begin(bytes: 30);
@@ -185,6 +236,11 @@ class StemSongTest extends TestCase
     private function piece(int $offset, string $data): TestResponse
     {
         return $this->send('PUT', route('lab.stems.songs.append', [self::ID, 'offset' => $offset]), $data, 'application/octet-stream');
+    }
+
+    private function rhythm(int $offset, int $bytes, string $data): TestResponse
+    {
+        return $this->send('PUT', route('lab.stems.songs.rhythm.append', [self::ID, 'offset' => $offset, 'bytes' => $bytes]), $data, 'application/octet-stream');
     }
 
     private function edit(int $version, string $title): TestResponse

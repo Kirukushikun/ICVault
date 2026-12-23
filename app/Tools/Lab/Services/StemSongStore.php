@@ -24,6 +24,9 @@ final readonly class StemSongStore
     /** Always left free, so saved songs can never fill the disk under the rest of ICVault. */
     public const DISK_RESERVE_BYTES = 2 * 1024 ** 3;
 
+    /** A rhythm part is one clip of at most ten minutes: about 12 MB as the page saves it. */
+    public const MAX_RHYTHM_BYTES = 30 * 1024 * 1024;
+
     /** An upload nobody finished is thrown away after this long. */
     private const ABANDONED_HOURS = 24;
 
@@ -144,8 +147,59 @@ final readonly class StemSongStore
 
     public function delete(StemSong $song): void
     {
-        Storage::disk('local')->delete($song->path());
+        Storage::disk('local')->delete([$song->path(), $song->rhythmPath()]);
         $song->delete();
+    }
+
+    /**
+     * Writes a piece of a song's rhythm part at its place and returns how much has
+     * arrived. A piece at 0 starts the part over, so replacing it is sending it again.
+     *
+     * @param  resource  $piece
+     */
+    public function appendRhythm(StemSong $song, int $offset, int $total, $piece): int
+    {
+        if ($total < 1 || $total > self::MAX_RHYTHM_BYTES) {
+            $this->refuse('This rhythm part is too large to save on the server.');
+        }
+
+        if ($offset === 0 && $this->diskFree() - $total < self::DISK_RESERVE_BYTES) {
+            $this->refuse("The server's disk is nearly full, so the rhythm part was not saved.");
+        }
+
+        Storage::disk('local')->makeDirectory(dirname($song->rhythmPath()));
+
+        $path = Storage::disk('local')->path($song->rhythmPath());
+        $file = fopen($path, 'c+b') ?: throw new RuntimeException("Couldn't open {$path}.");
+
+        try {
+            flock($file, LOCK_EX);
+            $received = fstat($file)['size'];
+
+            // A piece that would leave a hole is not written: the answer says where to carry on.
+            if ($offset <= $received) {
+                ftruncate($file, $offset);
+                fseek($file, $offset);
+                $written = stream_copy_to_stream($piece, $file, $total - $offset + 1);
+
+                if ($written === false || $offset + $written > $total) {
+                    ftruncate($file, $offset);
+                    $this->refuse('More audio arrived than the rhythm part said it had.');
+                }
+
+                $received = $offset + $written;
+
+                if (! fflush($file) || fstat($file)['size'] !== $received) {
+                    ftruncate($file, $offset);
+                    $this->refuse("The server couldn't write the rhythm part to its disk.");
+                }
+            }
+        } finally {
+            flock($file, LOCK_UN);
+            fclose($file);
+        }
+
+        return $received;
     }
 
     public function diskFree(): int

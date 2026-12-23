@@ -181,6 +181,16 @@
   .stem .ctl{display:flex;align-items:center;gap:8px;flex:1 0 auto;justify-content:flex-end}
   .stem .ctl input{width:120px}
   .stem .vol{width:32px;text-align:right;font-size:12px;color:#a1a1aa}
+  /* The rhythm lane: one clip of your own, dragged along the song to where it starts. */
+  .stem.rhythm{border-style:dashed;border-color:#3b2234}
+  .wave.lane{position:relative;display:block;background:#101016;border-radius:8px;overflow:hidden}
+  .lane .clip{position:absolute;top:0;bottom:0;min-width:6px;display:flex;align-items:center;gap:1px;padding:0 3px;background:#2a1224;border:1px solid #f472b6;border-radius:7px;cursor:grab;touch-action:none}
+  .lane .clip:focus-visible{outline:2px solid #fafafa;outline-offset:1px}
+  .lane .clip.drag{cursor:grabbing;background:#3a1730}
+  .lane .clip b{flex:1;min-width:0;border-radius:2px;background:#5b2a4c}
+  .lane.add{display:flex;align-items:center;justify-content:center;gap:8px;border:1px dashed #3f3f4a;color:#a1a1aa;font-size:13px;cursor:pointer}
+  .lane.add:hover{border-color:#f472b6;color:#fafafa}
+  .stem .rat{font-size:12px;color:#f9a8d4;min-width:58px}
   .tog.m[aria-pressed=true]{background:#3f3f46;color:#fff}
   .tog.s[aria-pressed=true]{background:#fbbf24;color:#111;border-color:#fbbf24}
   .tog.dl{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 10px}
@@ -280,6 +290,20 @@
   .lv-list button.solo .cur-chord b{color:#fb7185}
   .ed-row{display:flex;align-items:center;gap:2px;color:#71717a}
   .ed-chord.over{border-color:#fb7185!important}
+  /* A lyric line in the editor: letter by letter, each chord above the letter it sits on. */
+  .ed-text{position:relative;padding:22px 4px 0;font:600 24px 'Space Grotesk',sans-serif;line-height:66px;color:#d4d4d8;white-space:pre-wrap;user-select:none;-webkit-user-select:none}
+  .ed-c{position:relative;cursor:pointer;border-radius:3px}
+  .ed-c.wd{background:rgba(251,113,133,.14)}
+  .ed-c.here::before{content:"";position:absolute;left:-1px;top:2px;bottom:0;width:2px;border-radius:1px;background:#fb7185;box-shadow:0 0 8px rgba(251,113,133,.8)}
+  .ed-cs{position:absolute;bottom:100%;left:-3px;display:flex;align-items:center;gap:2px;white-space:nowrap;line-height:1;color:#71717a;font-size:14px}
+  .ed-cs .ed-chord{font-size:16px;padding:3px 7px;border:1px solid transparent;border-radius:7px}
+  .ed-tail{display:inline-block;width:44px;height:26px;margin-left:10px;vertical-align:middle;border:1px dashed #52525b;border-radius:6px;background:#15151c}
+  .ed-tail.here{border-color:#fb7185}
+  .ed-tail .ed-cs{left:0}
+  .ed-chord,.ed-grid button{touch-action:none;user-select:none;-webkit-user-select:none}
+  .ed-chord.dragging,.ed-grid button.dragging{opacity:.35}
+  .ed-ghost{position:fixed;z-index:10000;display:none;transform:translateX(-50%);padding:5px 12px;border-radius:9px;background:#be123c;color:#fff;font:700 18px 'Space Grotesk',sans-serif;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+  .ed-slice{position:fixed;z-index:9999;display:none;width:3px;margin-left:-1.5px;border-radius:2px;background:#fb7185;box-shadow:0 0 0 3px rgba(251,113,133,.2),0 0 14px rgba(251,113,133,.9);pointer-events:none}
   .ed-w.over .ed-word{border-color:#fb7185}
   .lv-note:empty{display:none}
   .lv-foot{display:flex;flex-wrap:wrap;align-items:center;gap:16px 24px;background:#0e0e13;border:1px solid #1f1f27;border-radius:20px;padding:16px 20px}
@@ -364,6 +388,8 @@
 
     /* Nothing is downloaded to a phone as files. */
     #all,.stem .dl{display:none}
+    /* A rhythm part is added and placed on a computer; a phone just plays it. */
+    .stem.rhythm.empty,.stem .rp,.stem .rx,.stem .rat{display:none}
 
     .page{padding:12px 8px 24px;gap:12px}
     header{gap:8px}
@@ -528,6 +554,7 @@
         </div>
 
         <div class="stems" id="stems"></div>
+        <input type="file" id="rhythmFile" accept="audio/*,video/*" class="hidden">
       </section>
     </div>
   </div>
@@ -590,8 +617,8 @@
         <span class="lbl" id="lvSec">LYRICS</span>
         <div class="ed-tools">
           <span class="ed-tools hidden" id="edChord">
-            <button type="button" class="tog" id="edLeft" aria-label="Move chord back a word">←</button>
-            <button type="button" class="tog" id="edRight" aria-label="Move chord on a word">→</button>
+            <button type="button" class="tog" id="edLeft" aria-label="Move chord back a letter">←</button>
+            <button type="button" class="tog" id="edRight" aria-label="Move chord on a letter">→</button>
             <select id="edName" aria-label="Chord"></select>
             <button type="button" class="tog" id="edDrop">Delete chord</button>
           </span>
@@ -1022,6 +1049,8 @@ const TRACKS = [
   { name: 'Bass', color: '#34d399', at: 1 }, { name: 'Guitar', color: '#38bdf8', at: 4 },
   { name: 'Piano', color: '#a78bfa', at: 5 }, { name: 'Other', color: '#a1a1aa', at: 2 },
 ];
+// A part the splitter can't give: your own audio, added on a lane under the six and moved to where it starts.
+const RHYTHM = { name: 'Rhythm', color: '#f472b6', key: 'u' };
 const RATE = 44100, N = 343980, OVERLAP = Math.floor(N / 4), STRIDE = N - OVERLAP, MAX_MINUTES = 10;
 const CACHE = 'stem-splitter-models', BARS = 60, OPUS_BITRATE = 160000;
 const TINTS = [['#3a1220', '#fda4af'], ['#3a2a0c', '#fcd34d'], ['#0c2f24', '#6ee7b7'], ['#0c2a3a', '#7dd3fc'], ['#221a3d', '#c4b5fd']];
@@ -1040,6 +1069,7 @@ const ICONS = {
   Guitar: '<path d="m11.9 12.1 4.514-4.514"/><path d="M20.1 2.3a1 1 0 0 0-1.4 0l-1.114 1.114A2 2 0 0 0 17 4.828v1.344a2 2 0 0 1-.586 1.414A2 2 0 0 1 17.828 7h1.344a2 2 0 0 0 1.414-.586L21.7 5.3a1 1 0 0 0 0-1.4z"/><path d="m6 16 2 2"/><path d="M8.23 9.85A3 3 0 0 1 11 8a5 5 0 0 1 5 5 3 3 0 0 1-1.85 2.77l-.92.38A2 2 0 0 0 12 18a4 4 0 0 1-4 4 6 6 0 0 1-6-6 4 4 0 0 1 4-4 2 2 0 0 0 1.85-1.23z"/>',
   Piano: '<path d="M10 13v4"/><path d="M14 13v4"/><path d="M18 13v4"/><path d="M2 13h20"/><path d="M22 11.5A3.5 3.5 0 0018.5 8a3.52 3.52 0 01-3.173-2A7 7 0 002 9v10a2 2 0 002 2h16a2 2 0 002-2z"/><path d="M6 13v4"/>',
   Other: '<path d="M8.3 10a.7.7 0 0 1-.626-1.079L11.4 3a.7.7 0 0 1 1.198-.043L16.3 8.9a.7.7 0 0 1-.572 1.1Z"/><rect x="3" y="14" width="7" height="7" rx="1"/><circle cx="17.5" cy="17.5" r="3.5"/>',
+  Rhythm: '<path d="M2 13a2 2 0 0 0 2-2V7a2 2 0 0 1 4 0v13a2 2 0 0 0 4 0V4a2 2 0 0 1 4 0v13a2 2 0 0 0 4 0v-4a2 2 0 0 1 2-2"/>',
 };
 const icon = name => `<svg class="ti" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]}</svg>`;
 const $ = id => document.getElementById(id);
@@ -1228,6 +1258,9 @@ async function upload(song) {
   server.turn++;
   song.vm = { version: at.version, dirty: metaBody(song) !== sent };
   await saveRaw(song);
+  // A rhythm part added before the song was saved goes up after it.
+  const part = song.rhythm && await store('audio', 'readonly', s => s.get(rhythmKey(song.id)));
+  if (part) { note(song.id, 'Saving the rhythm part to the server…'); await sendRhythm(song, packSong(part)); }
   if (song.vm.dirty) pushSoon(song);
 }
 
@@ -1774,8 +1807,10 @@ async function openSong(id) {
     if (!rec) throw new Error('Its audio is missing from the library.');
     const buffers = [];
     for (const t of rec.tracks) buffers.push(await unpack(t));
+    // A missing rhythm part doesn't stop the song opening: its lane says so instead.
+    const rhythm = meta.rhythm ? await loadRhythm(meta).catch(e => { console.warn('[stem-splitter] rhythm part:', e); return null; }) : null;
     if (opening !== id) return;
-    mixer(meta, Object.fromEntries(rec.tracks.map((t, i) => [t.name, buffers[i]])));
+    mixer(meta, { ...Object.fromEntries(rec.tracks.map((t, i) => [t.name, buffers[i]])), Rhythm: rhythm });
   } catch (e) {
     console.error(e);
     if (opening === id) $('err').textContent = `Couldn't open ${meta.title}: ${e.message || e}`;
@@ -1795,18 +1830,8 @@ function mixer(meta, buffers) {
     const gain = ac.createGain(); gain.connect(master);
     return { ...t, buffer: buffers[t.name], gain, bars: meta.bars[t.name], vol: 100, mute: false, solo: false };
   });
-  const loudest = Math.max(...tracks.flatMap(t => t.bars)) || 1;
-  $('stems').innerHTML = tracks.map((t, i) => `<div class="stem" data-i="${i}">
-    <div class="who"><span style="display:contents;color:${t.color}">${icon(t.name)}</span>${t.name} <kbd title="Press to mute or unmute">${KEYS[i]}</kbd></div>
-    <div class="wave" aria-hidden="true">${t.bars.map(v => `<b style="height:${Math.round(10 + 90 * (v / loudest) ** 0.7)}%"></b>`).join('')}</div>
-    <div class="ctl">
-      <button type="button" class="tog m" aria-pressed="false">Mute</button>
-      <button type="button" class="tog s" aria-pressed="false">Solo</button>
-      <input type="range" min="0" max="100" value="100" aria-label="${t.name} volume">
-      <span class="vol mono">100</span>
-      <button type="button" class="tog dl" aria-label="Download ${t.name} as WAV">${DL}WAV</button>
-    </div></div>`).join('');
-  lit = -1;
+  if (meta.rhythm && buffers.Rhythm) tracks.push(rhythmTrack(buffers.Rhythm));
+  renderStems();
   levels();
   armDelete(false);
   $('result').classList.remove('hidden');
@@ -1815,6 +1840,38 @@ function mixer(meta, buffers) {
   if (liveOn) liveBuild();
 }
 
+
+// One row per track, then the rhythm lane. Drawn again when the rhythm part changes, so each
+// row shows its own volume, mute and solo rather than starting over.
+const barHtml = (list, top) => list.map(v => `<b style="height:${Math.round(10 + 90 * (v / top) ** 0.7)}%"></b>`).join('');
+function renderStems() {
+  const loudest = Math.max(...tracks.filter(t => !t.rhythm).flatMap(t => t.bars)) || 1;
+  const ctl = t => `
+      <button type="button" class="tog m" aria-pressed="${t.mute}">Mute</button>
+      <button type="button" class="tog s" aria-pressed="${t.solo}">Solo</button>
+      <input type="range" min="0" max="100" value="${t.vol}" aria-label="${t.name} volume">
+      <span class="vol mono">${t.vol}</span>`;
+  const who = (t, key) => `<div class="who"><span style="display:contents;color:${t.color}">${icon(t.name)}</span>${t.name} <kbd title="Press to mute or unmute">${key}</kbd></div>`;
+  const rows = tracks.map((t, i) => {
+    if (!t.rhythm) return `<div class="stem" data-i="${i}">${who(t, KEYS[i])}
+    <div class="wave" aria-hidden="true">${barHtml(t.bars, loudest)}</div>
+    <div class="ctl">${ctl(t)}
+      <button type="button" class="tog dl" aria-label="Download ${t.name} as WAV">${DL}WAV</button>
+    </div></div>`;
+    const r = current.rhythm;
+    return `<div class="stem rhythm" data-i="${i}">${who(t, RHYTHM.key)}
+    <div class="wave lane"><div class="clip" tabindex="0" role="slider" aria-label="Where the rhythm part starts. Drag it, or use the arrow keys." aria-valuetext="Starts at ${stamp(r.at)}" title="${esc(r.name || 'Rhythm part')}" style="${clipStyle(r)}">${barHtml(r.bars, Math.max(...r.bars) || 1)}</div></div>
+    <div class="ctl"><span class="rat mono" title="Where it starts">${stamp(r.at)}</span>${ctl(t)}
+      <button type="button" class="tog rp" title="Replace it with another file">Replace</button>
+      <button type="button" class="tog rx" aria-label="Remove the rhythm part">${CROSS}</button>
+    </div></div>`;
+  });
+  // No rhythm part yet, or one this device couldn't get.
+  if (!tracks.some(t => t.rhythm)) rows.push(`<div class="stem rhythm empty">${who(RHYTHM, '')}
+    <button type="button" class="wave lane add" data-add>${PLUS}${current.rhythm ? "The rhythm part couldn't be loaded here. Add it again" : 'Add your own rhythm part: an audio file you place on the song'}</button></div>`);
+  $('stems').innerHTML = rows.join('');
+  lit = litR = -1;
+}
 
 function levels() {
   const solo = tracks.some(t => t.solo);
@@ -1828,6 +1885,8 @@ function levels() {
 }
 $('stems').addEventListener('click', e => {
   const b = e.target.closest('button'), t = tracks[e.target.closest('.stem')?.dataset.i];
+  if (b && (b.dataset.add !== undefined || b.classList.contains('rp'))) return $('rhythmFile').click();
+  if (b?.classList.contains('rx')) return removeRhythm();
   if (!b || !t) return;
   if (b.classList.contains('dl')) return wav(t);
   const key = b.classList.contains('m') ? 'mute' : 'solo';
@@ -1839,6 +1898,147 @@ $('stems').addEventListener('input', e => {
   t.vol = +e.target.value; row.querySelector('.vol').textContent = t.vol; levels();
 });
 $('all').onclick = async () => { for (const t of tracks) { wav(t); await new Promise(r => setTimeout(r, 400)); } };
+
+/* ---------- the rhythm part ---------- */
+// One clip of your own on a lane under the stems. Its audio is kept apart from the split
+// tracks (here as "<id>:rhythm", on the server as a file of its own); where it starts, its
+// length and its waveform are in the song's details, so moving it follows to other devices.
+const rhythmKey = id => `${id}:rhythm`;
+const stamp = s => `${s < 0 ? '−' : ''}${fmt(Math.abs(s))}.${Math.floor(Math.abs(s) * 10) % 10}`;
+const clipStyle = r => `left:${(r.at / length * 100).toFixed(3)}%;width:${(r.seconds / length * 100).toFixed(3)}%`;
+function rhythmTrack(buffer, was) {
+  const gain = ac.createGain(); gain.connect(master);
+  return { ...RHYTHM, rhythm: true, buffer, gain, vol: was?.vol ?? 100, mute: was?.mute ?? false, solo: was?.solo ?? false };
+}
+// Swaps the lane's clip (null takes it away) without stopping the song for longer than a moment.
+function setRhythm(buffer) {
+  const at = play ? now() : null;
+  stop();
+  const was = tracks.find(t => t.rhythm);
+  was?.gain.disconnect();
+  tracks = tracks.filter(t => !t.rhythm);
+  if (buffer) tracks.push(rhythmTrack(buffer, was));
+  renderStems(); levels();
+  if (at !== null) { offset = at; start(); }
+}
+// From this browser, or from the server when it's not here or was replaced on another device.
+async function loadRhythm(meta) {
+  let rec = await store('audio', 'readonly', s => s.get(rhythmKey(meta.id)));
+  if ((!rec || rec.bytes !== meta.rhythm.bytes) && meta.vm) {
+    const res = await ask(`/${meta.id}/rhythm`);
+    rec = { ...unpackSong(rhythmKey(meta.id), await res.arrayBuffer()), bytes: meta.rhythm.bytes };
+    await store('audio', 'readwrite', s => s.put(rec));
+  }
+  return rec ? unpack(rec.tracks[0]) : null;
+}
+// In pieces, like a song; from 0 again replaces what the server had.
+async function sendRhythm(song, blob) {
+  for (let at = 0, failed = 0; at < blob.size;) {
+    try {
+      const { received } = await (await ask(`/${song.id}/rhythm?offset=${at}&bytes=${blob.size}`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: blob.slice(at, at + PIECE),
+      })).json();
+      if (received <= at) throw new Error('The server stopped taking the rhythm part.');
+      at = received; failed = 0;
+    } catch (e) {
+      if ((e.status && e.status < 500) || ++failed > 4) throw e;
+      await new Promise(ok => setTimeout(ok, 500 * 2 ** failed));
+    }
+  }
+}
+function barsOf(l, r) {
+  const per = Math.max(1, Math.floor(l.length / BARS)), list = [];
+  for (let b = 0; b < BARS; b++) {
+    let s = 0;
+    for (let i = b * per, e = Math.min(l.length, i + per); i < e; i += 16) { const v = (l[i] + r[i]) / 2; s += v * v; }
+    list.push(+Math.sqrt(s / (per / 16 || 1)).toFixed(5));
+  }
+  return list;
+}
+async function addRhythm(file) {
+  const song = current;
+  if (!song || !file) return;
+  $('err').textContent = '';
+  note(song.id, 'Adding the rhythm part…');
+  try {
+    const audio = await decode(await file.arrayBuffer());
+    if (audio.seconds > MAX_MINUTES * 60) throw new Error(`it's longer than ${MAX_MINUTES} minutes.`);
+    const rec = { id: rhythmKey(song.id), tracks: [{ name: 'Rhythm', ...(await pack(audio.left, audio.right)) }] };
+    const blob = packSong(rec);
+    rec.bytes = blob.size;
+    // On the server first, so other devices never find details pointing at audio that isn't there.
+    if (song.vm) { note(song.id, 'Saving the rhythm part to the server…'); await sendRhythm(song, blob); }
+    await store('audio', 'readwrite', s => s.put(rec));
+    // A replacement keeps the place; a new one starts where the song is now.
+    const at = song.rhythm?.at ?? (current === song ? +now().toFixed(2) : 0);
+    song.rhythm = { at, seconds: audio.seconds, name: file.name.slice(0, 120), bytes: blob.size, bars: barsOf(audio.left, audio.right) };
+    await saveMeta(song);
+    if (current === song) {
+      const buffer = ac.createBuffer(2, audio.left.length, RATE);
+      buffer.copyToChannel(audio.left, 0); buffer.copyToChannel(audio.right, 1);
+      setRhythm(buffer);
+    }
+  } catch (e) {
+    complain(song, 'add the rhythm part to', e);
+  } finally { note(song.id); }
+}
+$('rhythmFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; addRhythm(f); };
+async function removeRhythm() {
+  const song = current;
+  if (!song?.rhythm || !confirm('Remove the rhythm part from this song?')) return;
+  try {
+    if (song.vm) await ask(`/${song.id}/rhythm`, { method: 'DELETE' });
+  } catch (e) { if (e.status !== 404) return complain(song, 'remove the rhythm part from', e); }
+  delete song.rhythm;
+  await store('audio', 'readwrite', s => s.delete(rhythmKey(song.id)));
+  await saveMeta(song);
+  if (current === song) setRhythm(null);
+}
+// Moving the clip snaps its start to the song's beats; hold Alt to place it freely.
+function placeRhythm(to, snap) {
+  const r = current.rhythm, beats = current.beats?.times || [];
+  if (snap && beats.length) to = beats.reduce((a, b) => Math.abs(b - to) < Math.abs(a - to) ? b : a);
+  r.at = +Math.max(0.25 - r.seconds, Math.min(length - 0.25, to)).toFixed(3);
+  const clip = $('stems').querySelector('.clip');
+  if (!clip) return;
+  clip.style.left = `${(r.at / length * 100).toFixed(3)}%`;
+  clip.setAttribute('aria-valuetext', `Starts at ${stamp(r.at)}`);
+  $('stems').querySelector('.rat').textContent = stamp(r.at);
+  litR = -1; show();
+}
+// Saved once it's let go; a song that is playing carries on with the clip in its new place.
+function rhythmMoved() { saveMeta(current); if (play) seek(now()); }
+let held = null;
+$('stems').addEventListener('pointerdown', e => {
+  const clip = e.target.closest('.clip');
+  if (!clip || !current?.rhythm || e.button > 0) return;
+  e.preventDefault(); clip.focus(); clip.setPointerCapture(e.pointerId);
+  held = { clip, x: e.clientX, from: current.rhythm.at, w: clip.parentNode.clientWidth, moved: false };
+  clip.classList.add('drag');
+});
+$('stems').addEventListener('pointermove', e => {
+  if (!held) return;
+  const dx = e.clientX - held.x;
+  if (!held.moved && Math.abs(dx) < 3) return;
+  held.moved = true;
+  placeRhythm(held.from + dx / held.w * length, !e.altKey);
+});
+const letGoClip = () => {
+  if (!held) return;
+  const { clip, moved } = held;
+  held = null; clip.classList.remove('drag');
+  if (moved) rhythmMoved();
+};
+$('stems').addEventListener('pointerup', letGoClip);
+$('stems').addEventListener('pointercancel', letGoClip);
+// With the clip selected, the arrow keys move it a beat at a time (Alt: a tenth of a second).
+$('stems').addEventListener('keydown', e => {
+  if (!e.target.classList.contains('clip') || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+  e.preventDefault(); e.stopPropagation();
+  const r = current.rhythm, by = e.key === 'ArrowLeft' ? -1 : 1, period = current.beats?.period;
+  placeRhythm(r.at + by * (e.altKey || !period ? 0.1 : period), false);
+  rhythmMoved();
+});
 
 // Delete asks twice: the first press turns the button into "Delete?" for a few seconds.
 let deleteArmed = null;
@@ -1860,6 +2060,7 @@ $('del').onclick = async () => {
   }
   closeSong();
   await store('audio', 'readwrite', s => s.delete(id));
+  await store('audio', 'readwrite', s => s.delete(rhythmKey(id)));
   await store('songs', 'readwrite', s => s.delete(id));
   library = library.filter(m => m.id !== id);
   setlist.ids = setlist.ids.filter(x => x !== id); saveSet();
@@ -1881,7 +2082,15 @@ function start(countIn = false) {
   const beat = 60 / 100;
   const lead = countIn ? 4 * beat : 0, at = ac.currentTime + 0.05 + lead;
   if (countIn) for (let k = 0; k < 4; k++) click(ac.currentTime + 0.05 + k * beat, k === 3);
-  const sources = tracks.map(t => { const s = ac.createBufferSource(); s.buffer = t.buffer; s.connect(t.gain); s.start(at, offset); return s; });
+  const sources = [];
+  for (const t of tracks) {
+    const s = ac.createBufferSource(); s.buffer = t.buffer; s.connect(t.gain);
+    // The rhythm clip starts where it was placed: later on, or part-way into it if the song is past that.
+    const into = t.rhythm ? offset - current.rhythm.at : offset;
+    if (t.rhythm && into >= t.buffer.duration) continue;
+    if (into >= 0) s.start(at, into); else s.start(at - into);
+    sources.push(s);
+  }
   sources[0].onended = () => { if (play?.sources === sources) { stop(); offset = length; show(); } };
   play = { sources, at: at - offset, from: offset };
   playIcon();
@@ -1912,7 +2121,7 @@ $('play').onclick = () => play ? stop() : start();
 $('seek').oninput = e => seek(e.target.value / 1000 * length);
 function frame() { show(); if (play) requestAnimationFrame(frame); }
 
-let shown = -2, lit = -1;
+let shown = -2, lit = -1, litR = -1;
 function show() {
   if (!current) return;
   const t = now();
@@ -1929,10 +2138,15 @@ function show() {
   $('nextIn').textContent = next ? `in ${(next.start - t).toFixed(1)} s` : '';
   $('nowFill').style.width = g ? Math.min(100, (t - g.start) / (g.end - g.start) * 100) + '%' : '0';
   // Colours each waveform up to where the song has got to.
-  const upTo = length ? Math.floor(t / length * BARS) : 0;
-  if (upTo !== lit) {
-    [...$('stems').children].forEach((row, k) => [...row.querySelector('.wave').children].forEach((b, n) => b.style.background = n < upTo ? tracks[k].color : ''));
-    lit = upTo;
+  // The rhythm clip colours by how far into the clip itself the song is.
+  const upTo = length ? Math.floor(t / length * BARS) : 0, r = current.rhythm;
+  const upToR = r?.seconds ? Math.max(0, Math.min(BARS, Math.floor((t - r.at) / r.seconds * BARS))) : 0;
+  if (upTo !== lit || upToR !== litR) {
+    [...$('stems').children].forEach(row => {
+      const tr = tracks[row.dataset.i];
+      if (tr) [...row.querySelector(tr.rhythm ? '.clip' : '.wave').children].forEach((b, n) => b.style.background = n < (tr.rhythm ? upToR : upTo) ? tr.color : '');
+    });
+    lit = upTo; litR = upToR;
   }
   showLyrics(t);
 }
@@ -2077,6 +2291,12 @@ addEventListener('keydown', e => {
   // Letters typed into a box are just letters.
   if (e.target.closest?.('input:not([type=range]):not([type=checkbox]),select,textarea')) return;
   const k = KEYS.indexOf(e.key.toLowerCase());
+  // The rhythm lane's own key mutes it, outside live mode.
+  if (e.key.toLowerCase() === RHYTHM.key && !e.repeat && !(liveOn && !modal)) {
+    const m = $('stems').querySelector('.stem.rhythm .m');
+    if (m) { e.preventDefault(); m.click(); }
+    return;
+  }
   if (k >= 0 && !e.repeat) {
     e.preventDefault();
     if (liveOn && !modal) togglePart(TRACKS[k].name);
@@ -2226,12 +2446,30 @@ function chordLine(line) {
   }
   return segsFor(line, words, marks);
 }
-// The same, for a line whose chords were placed by hand.
+// Where each word starts in a line's text.
+function wordStarts(text) {
+  const out = [], re = /\S+\s*/g;
+  for (let m; (m = re.exec(text));) out.push(m.index);
+  return out;
+}
+// The same, for a line whose chords were placed by hand. A placed chord sits on a letter: its
+// word (w) and how far into that word (c, 0 when left out); after the last word it follows the lyrics.
 function placedLine(line, chords) {
-  const { words, startOf, sungEnd } = wordsOf(line);
-  const on = new Map();
-  for (const c of [...chords].sort((a, b) => a.w - b.w)) on.set(c.w, [...(on.get(c.w) || []), { root: c.root, minor: c.minor, dim: c.dim }]);
-  return segsFor(line, words, [...on].map(([w, many]) => ({ g: many.length > 1 ? { many } : many[0], w, at: startOf[w] ?? sungEnd })));
+  const { words, startOf, sungEnd } = wordsOf(line), starts = wordStarts(line.text);
+  const chars = words.reduce((a, w) => a + w.length, 0) || 1, on = new Map();
+  for (const c of [...chords].sort((a, b) => a.w - b.w || (a.c || 0) - (b.c || 0))) {
+    const inWord = c.w < words.length ? Math.min(c.c || 0, Math.max(0, words[c.w].trimEnd().length - 1)) : 0;
+    const p = c.w < words.length ? starts[c.w] + inWord : line.text.length;
+    const x = on.get(p) || { w: c.w, c: inWord, many: [] };
+    x.many.push({ root: c.root, minor: c.minor, dim: c.dim });
+    on.set(p, x);
+  }
+  // A chord inside a word is timed that far through the word.
+  const marks = [...on].map(([p, x]) => ({ p, w: x.w, g: x.many.length > 1 ? { many: x.many } : x.many[0],
+    at: x.w < words.length ? startOf[x.w] + (sungEnd - line.s) * x.c / chars : sungEnd }));
+  if (!marks.length) return [{ g: null, at: line.s, to: line.e, w: 0, text: line.text }];
+  if (marks[0].p > 0) marks.unshift({ g: null, at: line.s, w: 0, p: 0 });
+  return marks.map((m, k) => ({ g: m.g, at: m.at, w: m.w, to: marks[k + 1]?.at ?? line.e, text: line.text.slice(m.p, marks[k + 1]?.p ?? line.text.length) }));
 }
 
 // Splits the lyrics into verses at gaps, and calls any verse whose lines come back later a chorus.
@@ -2396,7 +2634,8 @@ function liveLyrics(t, li) {
 // The first edit copies what was worked out automatically into song.sheet, which then
 // rules: line times (before the Timing nudge), section names, and the chord on each word.
 const SECTIONS = ['Intro', 'Verse', 'Pre-chorus', 'Chorus', 'Bridge', 'Solo', 'Outro'];
-let editing = false, sel = null, selLine = null, history_ = [], fresh = false, dragged = null, picked = null;
+// sel: the chord chosen ({ n, w, c, i }); spot: the place chosen for the next chord ({ n, w, c }).
+let editing = false, sel = null, spot = null, selLine = null, history_ = [], fresh = false, dragged = null, picked = null;
 const plain = name => name.replace(/ \d+$/, '');
 // Verses are numbered by where they fall, so moving one renumbers the rest.
 function sectionNames(list) {
@@ -2431,10 +2670,23 @@ const chordFrom = code => { const [root, kind] = code.split(',').map(Number); re
 const allChords = () => [0, 1, 2].flatMap(kind => SHARP.map((_, root) => ({ root, minor: kind === 1, dim: kind === 2 })));
 const redraw = () => { liveKey = ''; showTools(); show(); };
 const sheetLines = () => current.sheet.lines;
-const slots = n => wordsOf({ s: 0, e: 1, text: sheetLines()[n].text }).words.length;
-// A word can hold several chords; i is the place among them, in reading order.
-const chordsAt = (n, w) => listOf(n).filter(c => c.w === w);
-const chordAt = ({ n, w, i }) => chordsAt(n, w)[i];
+// A letter can hold several chords; i is the place among them, in reading order.
+const chordsAt = (n, w, c = 0) => listOf(n).filter(x => x.w === w && (x.c || 0) === c);
+const chordAt = ({ n, w, c = 0, i }) => chordsAt(n, w, c)[i];
+// Every place on line n a chord can sit, in order: each letter of each word, then after the lyrics.
+function letters(n) {
+  const { words } = wordsOf({ s: 0, e: 1, text: sheetLines()[n].text });
+  return [...words.flatMap((word, w) => Array.from({ length: word.trimEnd().length }, (_, c) => ({ w, c }))), { w: words.length, c: 0 }];
+}
+// Adds a chord at a place, in front of the chord numbered i there or after them all; never twice.
+function addAt(to, chord, i) {
+  const here = chordsAt(to.n, to.w, to.c || 0);
+  if (here.some(x => chordCode(x) === chordCode(chord))) return redraw();
+  change(() => {
+    const all = listOf(to.n), before = i === undefined ? null : here[i];
+    all.splice(before ? all.indexOf(before) : all.length, 0, { w: to.w, ...(to.c ? { c: to.c } : {}), ...chord });
+  });
+}
 
 function beginEdit() {
   fresh = !current.sheet;
@@ -2445,14 +2697,14 @@ function beginEdit() {
     }) };
   }
   sectionsOf(current.sheet);
-  editing = true; sel = selLine = picked = null; history_ = [];
+  editing = true; sel = spot = selLine = picked = null; history_ = [];
   liveBuild(); showTools();
 }
 function endEdit() {
   if (!editing) return;
   // Looking without touching leaves the song on automatic.
   if (fresh && !history_.length) delete current.sheet;
-  editing = false; sel = selLine = picked = null;
+  editing = false; sel = spot = selLine = picked = null;
   showTools();
 }
 function finishEdit() {
@@ -2488,11 +2740,11 @@ function showTools() {
   $('edSide').classList.toggle('hidden', !editing);
   $('lvList').classList.toggle('hidden', editing);
   if (editing) showSide();
-  $('lvNote').textContent = editing ? 'Drag chords onto words and sections between lines. Right-click a chord to delete it, or select it to move it with ← →. Select a line and press Enter as it starts.'
+  $('lvNote').textContent = editing ? 'Tap a word, then a chord in the panel to add or remove it there. Drag a chord onto any letter, or onto another chord to join them. Double-click or right-click a chord to delete it; ← → move a selected one a letter. Drag sections between lines. Select a line and press Enter as it starts.'
     : live.timed ? '' : $('lvNote').textContent;
 }
 function showSide() {
-  const button = c => `<button type="button" draggable="true" data-chord="${chordCode(c)}"${picked === chordCode(c) ? ' class="sel"' : ''}>${label(c)}</button>`;
+  const button = c => `<button type="button" data-chord="${chordCode(c)}"${picked === chordCode(c) ? ' class="sel"' : ''}>${label(c)}</button>`;
   const mine_ = family(), codes = new Set(mine_.map(chordCode));
   $('edKeyName').textContent = `CHORDS IN ${keyName().toUpperCase()}`;
   $('edFamily').innerHTML = mine_.map(button).join('');
@@ -2520,41 +2772,54 @@ function change(fn) {
 function undo() {
   if (!history_.length) return;
   current.sheet = JSON.parse(history_.pop());
-  sel = null;
+  sel = spot = null;
   saveMeta(current);
   liveBuild(); showTools();
 }
-// Moves a chord onto a word: in front of the chord at to.i, or after any already there.
+// Moves a chord onto a letter: in front of the chord at to.i, or after any already there.
+// The same chord already there just takes it in.
 function moveChord(from, to, keep = false) {
-  const c = chordAt(from), before = to.i === undefined ? null : chordAt(to);
-  if (!c || before === c) return;
+  const c = chordAt(from), tc = to.c || 0, before = to.i === undefined ? null : chordsAt(to.n, to.w, tc)[to.i];
+  if (!c || before === c) return redraw();
+  if (from.n === to.n && from.w === to.w && (from.c || 0) === tc && to.i === undefined) return redraw();
+  const twin = chordsAt(to.n, to.w, tc).find(x => x !== c && chordCode(x) === chordCode(c));
   change(() => {
     const a = listOf(from.n), b = listOf(to.n), moved = { ...c, w: to.w };
+    if (tc) moved.c = tc; else delete moved.c;
     a.splice(a.indexOf(c), 1);
-    b.splice(before ? b.indexOf(before) : b.length, 0, moved);
-    sel = keep ? { n: to.n, w: to.w, i: chordsAt(to.n, to.w).indexOf(moved) } : null;
+    if (!twin) b.splice(before ? b.indexOf(before) : b.length, 0, moved);
+    spot = { n: to.n, w: to.w, c: tc };
+    sel = keep ? { n: to.n, w: to.w, c: tc, i: chordsAt(to.n, to.w, tc).indexOf(twin || moved) } : null;
   });
 }
-// The arrows step past the chords sharing a word first, then on to the next word.
+// The arrows step past the chords sharing a letter first, then on to the next letter.
 function step1(by) {
-  let { n, w, i } = sel;
-  const here = chordsAt(n, w);
+  let { n, w, c = 0, i } = sel;
+  const here = chordsAt(n, w, c);
   if (here[i + by]) {
     return change(() => {
       const all = listOf(n), a = all.indexOf(here[i]), b = all.indexOf(here[i + by]);
       [all[a], all[b]] = [all[b], all[a]];
-      sel = { n, w, i: i + by };
+      sel = { n, w, c, i: i + by };
     });
   }
-  w += by;
-  // A section's chords stay in their section, going from row to row.
-  if (n < 0) { if (w < 0 || w >= rowCount(listOf(n))) return; }
-  // Past either end of a line, the chord carries on to the next one.
-  else if (w < 0) { if (!n) return; n--; w = slots(n); }
-  else if (w > slots(n)) { if (n + 1 >= sheetLines().length) return; n++; w = 0; }
+  if (n < 0) {
+    // A section's chords stay in their section, going from row to row.
+    w += by;
+    if (w < 0 || w >= rowCount(listOf(n))) return;
+  } else {
+    const places = letters(n);
+    let k = places.findIndex(p => p.w === w && p.c === c);
+    if (k < 0) k = places.findLastIndex(p => p.w === w);
+    k += by;
+    // Past either end of a line, the chord carries on to the next one.
+    if (k < 0) { if (!n) return; n--; ({ w, c } = letters(n).at(-1)); }
+    else if (k >= places.length) { if (n + 1 >= sheetLines().length) return; n++; ({ w, c } = letters(n)[0]); }
+    else ({ w, c } = places[k]);
+  }
   selLine = n >= 0 ? n : null;
   // Coming from the left it goes in front; from the right, behind.
-  moveChord(sel, by > 0 && chordsAt(n, w).length ? { n, w, i: 0 } : { n, w }, true);
+  moveChord(sel, by > 0 && chordsAt(n, w, c).length ? { n, w, c, i: 0 } : { n, w, c }, true);
   $('lvBody').querySelector('.ed-chord.sel')?.scrollIntoView({ block: 'nearest' });
 }
 function dropChord() {
@@ -2584,8 +2849,23 @@ function startsNow(n, moveOn) {
 function editSheet(li) {
   const body = $('lvBody'), top = body.querySelector('.lv-list')?.scrollTop ?? 0;
   const cuts = current.sheet.sections, names = sectionNames(cuts);
-  const chips = (n, w) => chordsAt(n, w).map((c, i) =>
-    `<button type="button" class="ed-chord${sel?.n === n && sel.w === w && sel.i === i ? ' sel' : ''}" data-i="${i}" draggable="true">${esc(label(c))}</button>`).join('<span>-</span>');
+  const chips = (n, w, c = 0) => chordsAt(n, w, c).map((x, i) =>
+    `<button type="button" class="ed-chord${sel?.n === n && sel.w === w && (sel.c || 0) === c && sel.i === i ? ' sel' : ''}" data-i="${i}">${esc(label(x))}</button>`).join('<span>-</span>');
+  // A lyric line letter by letter, its chords above the letters they sit on. Spaces belong to no word.
+  const textOf = (l, n) => {
+    const { words } = wordsOf({ s: 0, e: 1, text: l.text }), starts = wordStarts(l.text), at = new Map();
+    words.forEach((word, w) => { for (let c = 0; c < word.trimEnd().length; c++) at.set(starts[w] + c, { w, c }); });
+    let html = '';
+    for (let p = 0; p < l.text.length; p++) {
+      const x = at.get(p);
+      if (!x) { html += `<span class="ed-c ed-sp">${esc(l.text[p])}</span>`; continue; }
+      const row = chips(n, x.w, x.c), on = spot?.n === n && spot.w === x.w;
+      html += `<span class="ed-c${on ? ' wd' : ''}${on && spot.c === x.c ? ' here' : ''}" data-w="${x.w}" data-c="${x.c}">${esc(l.text[p])}${row ? `<span class="ed-cs">${row}</span>` : ''}</span>`;
+    }
+    // After the last word, a box for chords that follow the lyrics.
+    const tail = chips(n, words.length), on = spot?.n === n && spot.w === words.length;
+    return `${html}<span class="ed-c ed-tail${on ? ' here' : ''}" data-w="${words.length}" data-c="0" title="Chords after the lyrics">${tail ? `<span class="ed-cs">${tail}</span>` : ''}</span>`;
+  };
   const slot = (row, what) => `${row}${row ? '<span>-</span>' : ''}<button type="button" class="ed-word ed-slot" aria-label="${what}"></button>`;
   const alone = k => {
     const n = -1 - k, end = cuts[k + 1]?.s ?? Infinity;
@@ -2600,13 +2880,6 @@ function editSheet(li) {
   body.innerHTML = `<div class="lv-list" style="padding:0">${sheetLines().map((l, n) => {
     let marks = '';
     while (next < cuts.length && cuts[next].s <= l.s + 0.05) marks += mark(next++);
-    const { words } = wordsOf({ s: 0, e: 1, text: l.text });
-    const cells = [...words, ''].map((word, w) => {
-      const row = chips(n, w);
-      // After the last word there's only an empty chord box, for chords that follow the lyrics.
-      if (w === words.length) return `<span class="ed-w ed-end" data-w="${w}"><span class="ed-row">${slot(row, 'Add a chord after the lyrics')}</span></span>`;
-      return `<span class="ed-w" data-w="${w}">${row ? `<span class="ed-row">${row}</span>` : '<span class="ed-gap"></span>'}<button type="button" class="ed-word">${esc(word)}&nbsp;</button></span>`;
-    }).join('');
     return `${marks}<div class="ed-line${selLine === n ? ' sel' : ''}${live.lines[li]?.n === n ? ' cur' : ''}" data-n="${n}">
       <div class="ed-bar">
         <button type="button" class="tog mono" data-do="play" title="Play from this line">▶ ${fmt(Math.max(0, l.s + delay()))}</button>
@@ -2614,8 +2887,18 @@ function editSheet(li) {
         <button type="button" class="tog" data-do="late" aria-label="Start a quarter second later">+</button>
         <button type="button" class="tog" data-do="now">Starts now</button>
       </div>
-      <div class="ed-words">${cells}</div></div>`;
+      <div class="ed-text" data-n="${n}">${textOf(l, n)}</div></div>`;
   }).join('')}${cuts.slice(next).map((_, i) => mark(next + i)).join('')}</div>`;
+  // Chords side by side on a row would overlap: the letter before one that's in the way gets room.
+  body.querySelectorAll('.ed-text').forEach(t => {
+    const cs = [...t.querySelectorAll('.ed-cs')];
+    for (let k = 1; k < cs.length; k++) {
+      const a = cs[k - 1].getBoundingClientRect(), b = cs[k].getBoundingClientRect();
+      if (Math.abs(a.top - b.top) > 4) continue;
+      const over = a.right + 6 - b.left, prev = cs[k].parentNode.previousElementSibling;
+      if (over > 0 && prev) prev.style.paddingRight = `${over}px`;
+    }
+  });
   body.firstChild.scrollTop = top;
 }
 $('lvBody').addEventListener('click', e => {
@@ -2626,7 +2909,7 @@ $('lvBody').addEventListener('click', e => {
   }
   const line = editing && e.target.closest('.ed-line, .ed-chords');
   if (!line) return;
-  const n = +line.dataset.n, cell = e.target.closest('.ed-w'), w = +cell?.dataset.w, act = e.target.closest('[data-do]')?.dataset.do;
+  const n = +line.dataset.n, act = e.target.closest('[data-do]')?.dataset.do;
   selLine = n >= 0 ? n : null;
   if (act === 'play') {
     seek(sheetLines()[n].s + delay());
@@ -2637,20 +2920,30 @@ $('lvBody').addEventListener('click', e => {
   }
   if (act === 'early' || act === 'late') return setStart(n, sheetLines()[n].s + (act === 'early' ? -0.25 : 0.25));
   if (act === 'now') return startsNow(n, false);
+  // A letter of a lyric line, a row of a wordless section; a space counts as the word after it.
   const chip = e.target.closest('.ed-chord');
-  if (chip) { const i = +chip.dataset.i; sel = sel?.n === n && sel.w === w && sel.i === i ? null : { n, w, i }; }
-  else if (e.target.closest('.ed-word')) {
-    if (sel && (sel.n !== n || sel.w !== w)) return moveChord(sel, { n, w });
-    // A chord picked in the panel goes in; otherwise a copy of the one before.
-    const earlier = n >= 0 ? sheetLines().slice(0, n + 1).flatMap((l, k) => [...l.chords].sort((a, b) => a.w - b.w).filter(c => k < n || c.w <= w))
-      : [...listOf(n)].sort((a, b) => a.w - b.w).filter(c => c.w <= w);
-    const before = earlier.pop();
-    sel = picked ? null : { n, w, i: chordsAt(n, w).length };
-    const add = picked ? chordFrom(picked) : { root: before?.root ?? found.key.root, minor: before?.minor ?? found.key.minor, dim: before?.dim };
-    return change(() => listOf(n).push({ w, ...add }));
-  } else sel = null;
+  let place = e.target.closest('.ed-c[data-w], .ed-w');
+  for (let s = !place && e.target.closest('.ed-sp'); s && !place; s = s.nextElementSibling) if (s.dataset.w) place = s;
+  if (!place) { sel = spot = null; return redraw(); }
+  const w = +place.dataset.w, c = +place.dataset.c || 0;
+  if (chip) {
+    const i = +chip.dataset.i, key = `${n}:${w}:${c}:${i}`, t = Date.now();
+    // Two taps in a row delete it (so does right-click); Undo brings it back.
+    if (lastTap.key === key && t - lastTap.t < 350) { lastTap = {}; sel = { n, w, c, i }; return dropChord(); }
+    lastTap = { key, t };
+    sel = sel?.n === n && sel.w === w && (sel.c || 0) === c && sel.i === i ? null : { n, w, c, i };
+    spot = { n, w, c };
+    return redraw();
+  }
+  sel = null;
+  // A tap chooses the word: the chord in it nearest the tap, or its first letter.
+  const have = place.classList.contains('ed-c') && !place.classList.contains('ed-tail') ? listOf(n).filter(x => x.w === w).map(x => x.c || 0) : [];
+  spot = { n, w, c: have.length ? have.reduce((a, b) => Math.abs(b - c) < Math.abs(a - c) ? b : a) : 0 };
+  // A chord picked in the panel goes straight in.
+  if (picked) return addAt(spot, chordFrom(picked));
   redraw();
 });
+let lastTap = {};
 const isSection = () => dragged && (dragged.cut !== undefined || dragged.name);
 // Where a section would land: the top half of a line is before it, the bottom half after it.
 function sectionSpot(e, held = dragged) {
@@ -2666,62 +2959,126 @@ function sectionSpot(e, held = dragged) {
   const sung = Math.min(next?.s ?? l.s + 12, l.s + Math.max(2, l.text.length * 0.15));
   return { el, side: 'after', at: next && !WORDLESS.includes(name) ? next.s : sung };
 }
-// Over a chord it lands in front of that one; anywhere else on the word, after them all.
-const chordSpot = e => e.target.closest('.ed-w') && (e.target.closest('.ed-chord') || e.target.closest('.ed-w'));
 const unmark = () => $('lvBody').querySelectorAll('.over, .before, .after').forEach(x => x.classList.remove('over', 'before', 'after'));
+// Sections are dragged by the browser's own drag and drop; chords by the pointer, below.
 $('live').addEventListener('dragstart', e => {
   if (!editing) return;
-  const chip = e.target.closest('[data-chord]'), sec = e.target.closest('#edSecs [data-sec]'), marker = e.target.closest('.ed-mark'), cell = e.target.closest('.ed-w');
-  dragged = chip ? { chord: chip.dataset.chord } : sec ? { name: sec.dataset.sec } : marker ? { cut: +marker.dataset.k }
-    : cell ? { n: +cell.closest('[data-n]').dataset.n, w: +cell.dataset.w, i: +e.target.dataset.i } : null;
-  if (dragged) e.dataTransfer.setData('text/plain', 'x');
+  const sec = e.target.closest('#edSecs [data-sec]'), marker = e.target.closest('.ed-mark');
+  dragged = sec ? { name: sec.dataset.sec } : marker ? { cut: +marker.dataset.k } : null;
+  if (dragged) e.dataTransfer.setData('text/plain', 'x'); else e.preventDefault();
 });
 $('live').addEventListener('dragend', () => { dragged = null; unmark(); });
 $('lvBody').addEventListener('dragover', e => {
-  if (!editing || !dragged) return;
+  if (!editing || !isSection()) return;
   unmark();
-  if (isSection()) {
-    const spot = sectionSpot(e);
-    if (spot) { e.preventDefault(); spot.el.classList.add(spot.side || 'over'); }
-  } else if (chordSpot(e)) { e.preventDefault(); chordSpot(e).classList.add('over'); }
+  const spot = sectionSpot(e);
+  if (spot) { e.preventDefault(); spot.el.classList.add(spot.side || 'over'); }
 });
 $('lvBody').addEventListener('drop', e => {
   if (!editing || !dragged) return;
   const from = dragged;
   dragged = null; unmark();
-  if (from.cut !== undefined || from.name) {
-    const spot = sectionSpot(e, from);
-    if (spot) { e.preventDefault(); placeSection(spot.at, from.name ?? current.sheet.sections[from.cut].name, from.cut); }
-    return;
-  }
-  const cell = e.target.closest('.ed-w');
-  if (!cell) return;
-  e.preventDefault();
-  const chip = e.target.closest('.ed-chord'), n = +cell.closest('[data-n]').dataset.n, w = +cell.dataset.w;
-  sel = null; selLine = n >= 0 ? n : null;
-  if (from.chord) {
-    change(() => {
-      const all = listOf(n);
-      all.splice(chip ? all.indexOf(chordsAt(n, w)[+chip.dataset.i]) : all.length, 0, { w, ...chordFrom(from.chord) });
-    });
-  } else moveChord(from, { n, w, ...(chip ? { i: +chip.dataset.i } : {}) });
-  redraw();
+  const spot = sectionSpot(e, from);
+  if (spot) { e.preventDefault(); placeSection(spot.at, from.name ?? current.sheet.sections[from.cut].name, from.cut); }
 });
+
+// Chords move with the pointer (mouse, pen or finger): the chord follows it, and a glowing line
+// shows the letter it will land on. Over another chord it lands in front of that one, joining it.
+const ghost = Object.assign(document.createElement('div'), { className: 'ed-ghost' });
+const slice = Object.assign(document.createElement('div'), { className: 'ed-slice' });
+document.body.append(ghost, slice);
+const placeOf = el => el.closest('.ed-c[data-w], .ed-w');
+const whereChip = chip => { const p = placeOf(chip); return { n: +chip.closest('[data-n]').dataset.n, w: +p.dataset.w, c: +p.dataset.c || 0, i: +chip.dataset.i }; };
+function chordTarget(x, y) {
+  const el = document.elementFromPoint(x, y);
+  if (!el || !$('lvBody').contains(el)) return null;
+  const chip = el.closest('.ed-chord');
+  if (chip) return { ...whereChip(chip), chip, r: chip.getBoundingClientRect() };
+  // A row of a wordless section.
+  const row = el.closest('.ed-chords .ed-w');
+  if (row) return { n: +row.closest('[data-n]').dataset.n, w: +row.dataset.w, c: 0, r: (row.querySelector('.ed-slot') || row).getBoundingClientRect() };
+  const text = el.closest('.ed-text') || el.closest('.ed-line')?.querySelector('.ed-text');
+  if (!text) return null;
+  let letter = el.closest('.ed-c[data-w]');
+  if (letter && !letter.classList.contains('ed-tail')) {
+    // The right half of a letter means the one after it.
+    const r = letter.getBoundingClientRect();
+    if (x > r.left + r.width / 2) { let nx = letter.nextElementSibling; while (nx && !nx.dataset.w) nx = nx.nextElementSibling; if (nx) letter = nx; }
+  } else if (!letter) {
+    // A space, or beside the words: the nearest letter.
+    let best = Infinity;
+    text.querySelectorAll('.ed-c[data-w]').forEach(k => {
+      const r = k.getBoundingClientRect(), d = Math.abs(r.left + r.width / 2 - x) + Math.abs(r.top + r.height / 2 - y) * 3;
+      if (d < best) { best = d; letter = k; }
+    });
+  }
+  return letter && { n: +text.dataset.n, w: +letter.dataset.w, c: +letter.dataset.c, r: letter.getBoundingClientRect() };
+}
+function showTarget(t) {
+  $('lvBody').querySelectorAll('.ed-chord.over').forEach(x => x.classList.remove('over'));
+  slice.style.display = t && !t.chip ? 'block' : 'none';
+  if (t?.chip) t.chip.classList.add('over');
+  else if (t) Object.assign(slice.style, { left: `${t.r.left}px`, top: `${t.r.top + 2}px`, height: `${Math.max(16, t.r.height - 4)}px` });
+}
+let drag = null, skipClick = false;
+$('live').addEventListener('pointerdown', e => {
+  if (!editing || e.button > 0) return;
+  const side = e.target.closest('#edSide [data-chord]'), chip = e.target.closest('#lvBody .ed-chord');
+  if (!side && !chip) return;
+  drag = { el: side || chip, chord: side?.dataset.chord, from: chip && whereChip(chip), x: e.clientX, y: e.clientY, id: e.pointerId, on: false, to: null, lift: e.pointerType === 'touch' ? 40 : 0 };
+});
+addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  if (!drag.on) {
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+    drag.on = true;
+    drag.el.classList.add('dragging');
+    ghost.textContent = drag.el.textContent;
+    ghost.style.display = 'flex';
+  }
+  e.preventDefault();
+  Object.assign(ghost.style, { left: `${e.clientX}px`, top: `${e.clientY - drag.lift - 34}px` });
+  showTarget(drag.to = chordTarget(e.clientX, e.clientY - drag.lift));
+  // Near the top or bottom of the sheet, it scrolls.
+  const list = $('lvBody').querySelector('.lv-list'), r = list?.getBoundingClientRect();
+  if (r && e.clientY < r.top + 40) list.scrollTop -= 12; else if (r && e.clientY > r.bottom - 40) list.scrollTop += 12;
+}, { passive: false });
+function endDrag(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const { el, on, to, chord, from } = drag;
+  drag = null;
+  el.classList.remove('dragging'); ghost.style.display = 'none'; showTarget(null);
+  if (!on) return;
+  // The click that follows a drag isn't a tap.
+  skipClick = true; setTimeout(() => { skipClick = false; });
+  if (!to) return;
+  selLine = to.n >= 0 ? to.n : null;
+  if (chord) { sel = null; spot = { n: to.n, w: to.w, c: to.c }; addAt(spot, chordFrom(chord), to.chip ? to.i : undefined); }
+  else moveChord(from, { n: to.n, w: to.w, c: to.c, ...(to.chip ? { i: to.i } : {}) }, true);
+}
+addEventListener('pointerup', endDrag);
+addEventListener('pointercancel', endDrag);
+$('live').addEventListener('click', e => { if (skipClick) { skipClick = false; e.stopPropagation(); e.preventDefault(); } }, true);
+
 // Right-clicking a chord deletes it; Undo brings it back.
 $('lvBody').addEventListener('contextmenu', e => {
   const chip = editing && e.target.closest('.ed-chord');
   if (!chip) return;
   e.preventDefault();
-  const cell = chip.closest('.ed-w');
-  sel = { n: +cell.closest('[data-n]').dataset.n, w: +cell.dataset.w, i: +chip.dataset.i };
+  sel = whereChip(chip);
   dropChord();
 });
 $('edSide').addEventListener('click', e => {
   const chip = e.target.closest('[data-chord]'), sec = e.target.closest('[data-sec]');
   if (sec) return placeSection(selLine !== null ? sheetLines()[selLine].s : now() - delay(), sec.dataset.sec);
   if (!chip) return;
-  // With a chord selected this renames it; otherwise it's the chord the next word click adds.
+  // With a chord selected this renames it. With a word chosen it adds the chord there, or takes
+  // it away if it's there already. Otherwise it's the chord the next tap on a word adds.
   if (sel) { const c = chordAt(sel); return change(() => Object.assign(c, chordFrom(chip.dataset.chord))); }
+  if (spot) {
+    const have = chordsAt(spot.n, spot.w, spot.c).find(x => chordCode(x) === chip.dataset.chord);
+    return have ? change(() => listOf(spot.n).splice(listOf(spot.n).indexOf(have), 1)) : addAt(spot, chordFrom(chip.dataset.chord));
+  }
   picked = picked === chip.dataset.chord ? null : chip.dataset.chord;
   showSide();
 });
@@ -2730,7 +3087,7 @@ $('edUndo').onclick = undo;
 $('edReset').onclick = () => {
   if (!confirm('Throw away your changes to this song and go back to the automatic lyrics and chords?')) return;
   delete current.sheet;
-  editing = false; sel = selLine = picked = null;
+  editing = false; sel = spot = selLine = picked = null;
   saveMeta(current);
   liveBuild(); showTools();
   if (modal) beginEdit();

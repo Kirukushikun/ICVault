@@ -72,6 +72,31 @@ class StemSongController extends Controller
         return response()->file($path, ['Content-Type' => 'application/octet-stream', 'Cache-Control' => 'no-store']);
     }
 
+    /** The rhythm part added to a saved song. */
+    public function rhythm(Request $request, string $uuid): BinaryFileResponse
+    {
+        $path = Storage::disk('local')->path($this->find($request, $uuid, ready: true)->rhythmPath());
+        abort_unless(is_file($path), 404);
+
+        return response()->file($path, ['Content-Type' => 'application/octet-stream', 'Cache-Control' => 'no-store']);
+    }
+
+    /** One piece of a rhythm part, starting at `offset`, of `bytes` in all. The answer says how much is here now. */
+    public function appendRhythm(Request $request, string $uuid): JsonResponse
+    {
+        $song = $this->find($request, $uuid, ready: true);
+        $received = $this->songs->appendRhythm($song, max(0, (int) $request->query('offset')), (int) $request->query('bytes'), $request->getContent(true));
+
+        return response()->json(['received' => $received]);
+    }
+
+    public function dropRhythm(Request $request, string $uuid): Response
+    {
+        Storage::disk('local')->delete($this->find($request, $uuid, ready: true)->rhythmPath());
+
+        return response()->noContent();
+    }
+
     /** Edited details. 409 when the song was changed on another device since `version`. */
     public function update(Request $request, string $uuid): JsonResponse
     {
