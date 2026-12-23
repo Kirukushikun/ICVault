@@ -219,6 +219,8 @@
   .cl .sung em{color:#a1a1aa}
   .cl .now b{color:#fb7185}
   .cl .now em{color:#fff}
+  .cl b i{font-style:normal}
+  .cl .now b i:not(.on){opacity:.55}
   .lv-list{position:relative;flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:120px 0;scrollbar-width:thin;scrollbar-color:#2e2e38 transparent}
   .lv-list button{flex:none;display:block;text-align:left;border:0;border-radius:12px;padding:10px 16px;background:transparent}
   .lv-list button.cur{background:#1f0b12}
@@ -2010,7 +2012,7 @@ function showLyrics(t) {
   const i = found.segs.findIndex(g => t >= g.start && t < g.end);
   const sec = sheetView.sections.findIndex(x => t >= x.s && t < x.e);
   const on = li >= 0 ? L[li].segs.findIndex(x => t >= x.at && t < x.to) : -1;
-  const key = `${li}|${on}|${shiftBy}|${L.length ? '' : i}|${sec}|${aloneAt(t, sheetView.sections[sec])}`;
+  const key = `${li}|${on}|${subOn(L[li], on, t)}|${shiftBy}|${L.length ? '' : i}|${sec}|${aloneAt(t, sheetView.sections[sec])}`;
   if (key === sheetKey) return;
   sheetKey = key;
   const top = box.scrollTop;
@@ -2169,7 +2171,10 @@ function liveParts() {
 function wordsOf(line) {
   const words = line.text.match(/\S+\s*/g) || [];
   const chars = words.reduce((a, w) => a + w.length, 0) || 1;
-  const sungEnd = Math.min(line.e, line.s + Math.max(1.2, chars * 0.075));
+  // A line the next one follows soon is sung right through, slow songs included; only a real
+  // pause after it (an instrumental) cuts the sung part short, at a quick speaking pace.
+  const pace = Math.max(1.2, chars * 0.075), span = line.e - line.s;
+  const sungEnd = span <= pace * 2.5 ? Math.max(line.s + Math.min(pace, span), line.e - 0.3) : Math.min(line.e, line.s + pace * 1.6);
   const startOf = [];
   for (let k = 0, c = 0; k < words.length; c += words[k].length, k++) startOf.push(line.s + (sungEnd - line.s) * c / chars);
   return { words, startOf, sungEnd };
@@ -2191,9 +2196,16 @@ function chordLine(line) {
     const at = Math.max(g.start, line.s);
     let w = 0;
     while (w + 1 < words.length && startOf[w + 1] <= at + 0.15) w++;
-    const trailing = words.length && at >= sungEnd && marks.length;
-    const mark = { g, at, w: trailing ? words.length : w };
-    if (marks.length && marks[marks.length - 1].w === mark.w && !trailing) marks[marks.length - 1] = mark; else marks.push(mark);
+    if (words.length && at >= sungEnd && marks.length) { marks.push({ g, at, w: words.length }); continue; }
+    // No chord is dropped. When two want the same word, the earlier steps back a word if that
+    // one is free, else this one steps forward; only with no room either way do they share it.
+    const last = marks[marks.length - 1], before = marks[marks.length - 2];
+    if (last && last.w < words.length && last.w >= w) {
+      if (last.w === w && last.w > 0 && (!before || before.w < last.w - 1)) last.w--;
+      else if (last.w + 1 < words.length) w = last.w + 1;
+      else { last.g = { many: [...(last.g.many || [last.g]), g] }; continue; }
+    }
+    marks.push({ g, at, w });
   }
   return segsFor(line, words, marks);
 }
@@ -2286,7 +2298,7 @@ function liveShow(t) {
   $('lvSec').textContent = `LYRICS${secIdx >= 0 && live.sections[secIdx].name ? ' · ' + live.sections[secIdx].name.toUpperCase() : ''}`;
   const segOn = li >= 0 ? L[li].segs.findIndex(s => t >= s.at && t < s.to) : -1;
   // While editing, the sheet is only redrawn after a change, so nothing moves under the pointer.
-  const key = editing ? `edit|${shiftBy}` : `${li}|${segOn}|${shiftBy}|${i}|${secIdx}|${aloneAt(t, live.sections[secIdx])}`;
+  const key = editing ? `edit|${shiftBy}` : `${li}|${segOn}|${subOn(L[li], segOn, t)}|${shiftBy}|${i}|${secIdx}|${aloneAt(t, live.sections[secIdx])}`;
   if (editing) [...$('lvBody').querySelectorAll('.ed-line')].forEach(el => el.classList.toggle('cur', +el.dataset.n === live.lines[li]?.n));
   if (key === liveKey) return;
   liveKey = key;
@@ -2300,9 +2312,19 @@ function aloneHtml(x, t) {
   const rows = [...new Set(x.chords.map(c => c.w))].map(w => `<div class="cl">${x.chords.map((c, i) => c.w !== w ? '' : `<span class="${i === on ? 'cur-chord' : ''}"><b>${esc(label(c))}</b></span>`).join('')}</div>`);
   return `<button type="button" class="solo${on >= 0 ? ' cur' : ''}" data-at="${x.s}" aria-label="Jump to: ${esc(x.name)}">${rows.join('')}</button>`;
 }
+// Of two or more chords sharing a word, the one sounding now: by its own time if it has one
+// (found by listening), else the stretch shared equally (placed by hand).
+const manyOn = (s, t) => {
+  const m = s.g.many;
+  if (m.every(c => c.start !== undefined)) return Math.max(0, m.findLastIndex(c => t >= c.start));
+  return Math.max(0, Math.min(m.length - 1, Math.floor((t - s.at) / ((s.to - s.at) || 1) * m.length)));
+};
+const subOn = (l, k, t) => l && k >= 0 && l.segs[k].g?.many ? manyOn(l.segs[k], t) : -1;
 const segHtml = (segs, cur, t) => `<div class="cl">${segs.map(s => {
   const st = cur && t >= s.at && t < s.to ? 'now' : cur && t >= s.to ? 'sung' : '';
-  return `<span class="${st}"><b>${s.g ? esc(label(s.g)) : ' '}</b><em>${esc(s.text) || ' '}</em></span>`;
+  const sub = st === 'now' && s.g?.many ? manyOn(s, t) : -1;
+  const chord = !s.g ? ' ' : s.g.many ? s.g.many.map((c, i) => `<i class="${i === sub ? 'on' : ''}">${esc(label(c))}</i>`).join(' ') : esc(label(s.g));
+  return `<span class="${st}"><b>${chord}</b><em>${esc(s.text) || ' '}</em></span>`;
 }).join('')}</div>`;
 
 function sheetHtml({ lines, sections }, li, t) {
@@ -2398,7 +2420,7 @@ function beginEdit() {
   if (fresh) {
     current.sheet = { sections: live.sections.map(x => ({ name: plain(x.name), s: Math.max(0, x.s - delay()) })), lines: live.lines.map(l => {
       return { s: l.s - delay(), text: l.text,
-        chords: l.segs.filter(x => x.g).map(x => ({ w: x.w, root: x.g.root, minor: x.g.minor })) };
+        chords: l.segs.flatMap(x => x.g ? (x.g.many || [x.g]).map(c => ({ w: x.w, root: c.root, minor: c.minor })) : []) };
     }) };
   }
   sectionsOf(current.sheet);
