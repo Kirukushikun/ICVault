@@ -27,6 +27,9 @@ final readonly class StemSongStore
     /** A rhythm part is one clip of at most ten minutes: about 12 MB as the page saves it. */
     public const MAX_RHYTHM_BYTES = 30 * 1024 * 1024;
 
+    /** The clips behind a rhythm part, all in one file: a few of them, each up to ten minutes. */
+    public const MAX_CLIPS_BYTES = 100 * 1024 * 1024;
+
     /** An upload nobody finished is thrown away after this long. */
     private const ABANDONED_HOURS = 24;
 
@@ -147,7 +150,7 @@ final readonly class StemSongStore
 
     public function delete(StemSong $song): void
     {
-        Storage::disk('local')->delete([$song->path(), $song->rhythmPath()]);
+        Storage::disk('local')->delete([$song->path(), $song->rhythmPath(), $song->clipsPath()]);
         $song->delete();
     }
 
@@ -159,17 +162,33 @@ final readonly class StemSongStore
      */
     public function appendRhythm(StemSong $song, int $offset, int $total, $piece): int
     {
-        if ($total < 1 || $total > self::MAX_RHYTHM_BYTES) {
-            $this->refuse('This rhythm part is too large to save on the server.');
+        return $this->appendFile($song->rhythmPath(), 'rhythm part', self::MAX_RHYTHM_BYTES, $offset, $total, $piece);
+    }
+
+    /**
+     * The same for the clips a rhythm part is mixed from.
+     *
+     * @param  resource  $piece
+     */
+    public function appendClips(StemSong $song, int $offset, int $total, $piece): int
+    {
+        return $this->appendFile($song->clipsPath(), 'rhythm clips', self::MAX_CLIPS_BYTES, $offset, $total, $piece);
+    }
+
+    /** @param  resource  $piece */
+    private function appendFile(string $where, string $what, int $max, int $offset, int $total, $piece): int
+    {
+        if ($total < 1 || $total > $max) {
+            $this->refuse("These {$what} are too large to save on the server.");
         }
 
         if ($offset === 0 && $this->diskFree() - $total < self::DISK_RESERVE_BYTES) {
-            $this->refuse("The server's disk is nearly full, so the rhythm part was not saved.");
+            $this->refuse("The server's disk is nearly full, so the {$what} were not saved.");
         }
 
-        Storage::disk('local')->makeDirectory(dirname($song->rhythmPath()));
+        Storage::disk('local')->makeDirectory(dirname($where));
 
-        $path = Storage::disk('local')->path($song->rhythmPath());
+        $path = Storage::disk('local')->path($where);
         $file = fopen($path, 'c+b') ?: throw new RuntimeException("Couldn't open {$path}.");
 
         try {
@@ -184,14 +203,14 @@ final readonly class StemSongStore
 
                 if ($written === false || $offset + $written > $total) {
                     ftruncate($file, $offset);
-                    $this->refuse('More audio arrived than the rhythm part said it had.');
+                    $this->refuse("More audio arrived than the {$what} said it had.");
                 }
 
                 $received = $offset + $written;
 
                 if (! fflush($file) || fstat($file)['size'] !== $received) {
                     ftruncate($file, $offset);
-                    $this->refuse("The server couldn't write the rhythm part to its disk.");
+                    $this->refuse("The server couldn't write the {$what} to its disk.");
                 }
             }
         } finally {

@@ -97,6 +97,31 @@ class StemSongController extends Controller
         return response()->noContent();
     }
 
+    /** The clips the rhythm part was mixed from, for editing it again. */
+    public function clips(Request $request, string $uuid): BinaryFileResponse
+    {
+        $path = Storage::disk('local')->path($this->find($request, $uuid, ready: true)->clipsPath());
+        abort_unless(is_file($path), 404);
+
+        return response()->file($path, ['Content-Type' => 'application/octet-stream', 'Cache-Control' => 'no-store']);
+    }
+
+    /** One piece of the clips, like a rhythm part's. */
+    public function appendClips(Request $request, string $uuid): JsonResponse
+    {
+        $song = $this->find($request, $uuid, ready: true);
+        $received = $this->songs->appendClips($song, max(0, (int) $request->query('offset')), (int) $request->query('bytes'), $request->getContent(true));
+
+        return response()->json(['received' => $received]);
+    }
+
+    public function dropClips(Request $request, string $uuid): Response
+    {
+        Storage::disk('local')->delete($this->find($request, $uuid, ready: true)->clipsPath());
+
+        return response()->noContent();
+    }
+
     /** Edited details. 409 when the song was changed on another device since `version`. */
     public function update(Request $request, string $uuid): JsonResponse
     {

@@ -171,6 +171,47 @@ class StemSongTest extends TestCase
         Storage::disk('local')->assertExists($song->path());
     }
 
+    public function test_the_clips_behind_a_rhythm_part_are_kept_apart_and_go_with_the_song(): void
+    {
+        $song = $this->saved($this->user);
+        $clips = random_bytes(3000);
+
+        $this->getJson(route('lab.stems.songs.clips', self::ID))->assertNotFound();
+        $this->clips(0, 3000, substr($clips, 0, 1200))->assertOk()->assertJson(['received' => 1200]);
+        $this->clips(1200, 3000, substr($clips, 1200))->assertJson(['received' => 3000]);
+        $this->assertSame($clips, $this->get(route('lab.stems.songs.clips', self::ID))->assertOk()->streamedContent());
+
+        // Neither the mixed rhythm part nor the song's own audio is touched, and sending from 0 replaces them.
+        $this->rhythm(0, 3, 'mix')->assertJson(['received' => 3]);
+        $this->clips(0, 4, 'abcd')->assertJson(['received' => 4]);
+        $this->assertSame('abcd', Storage::disk('local')->get($song->clipsPath()));
+        $this->assertSame('mix', Storage::disk('local')->get($song->rhythmPath()));
+        $this->assertSame('audio', Storage::disk('local')->get($song->path()));
+
+        $this->deleteJson(route('lab.stems.songs.clips.destroy', self::ID))->assertNoContent();
+        Storage::disk('local')->assertMissing($song->clipsPath());
+        Storage::disk('local')->assertExists($song->rhythmPath());
+
+        $this->clips(0, 3, 'abc')->assertOk();
+        $this->deleteJson(route('lab.stems.songs.destroy', self::ID))->assertNoContent();
+        Storage::disk('local')->assertMissing($song->clipsPath());
+    }
+
+    public function test_clips_too_large_or_for_a_song_that_is_not_yours_are_refused(): void
+    {
+        $this->saved($this->user);
+
+        $this->clips(0, StemSongStore::MAX_CLIPS_BYTES + 1, 'x')->assertUnprocessable();
+        $this->clips(0, 0, 'x')->assertUnprocessable();
+        $this->clips(0, 3, 'abcdef')->assertUnprocessable();
+
+        StemSong::query()->delete();
+        $this->saved(User::factory()->create());
+        $this->clips(0, 3, 'abc')->assertNotFound();
+        $this->getJson(route('lab.stems.songs.clips', self::ID))->assertNotFound();
+        $this->deleteJson(route('lab.stems.songs.clips.destroy', self::ID))->assertNotFound();
+    }
+
     public function test_a_rhythm_part_too_large_or_longer_than_announced_is_refused(): void
     {
         $this->saved($this->user);
@@ -241,6 +282,11 @@ class StemSongTest extends TestCase
     private function rhythm(int $offset, int $bytes, string $data): TestResponse
     {
         return $this->send('PUT', route('lab.stems.songs.rhythm.append', [self::ID, 'offset' => $offset, 'bytes' => $bytes]), $data, 'application/octet-stream');
+    }
+
+    private function clips(int $offset, int $bytes, string $data): TestResponse
+    {
+        return $this->send('PUT', route('lab.stems.songs.clips.append', [self::ID, 'offset' => $offset, 'bytes' => $bytes]), $data, 'application/octet-stream');
     }
 
     private function edit(int $version, string $title): TestResponse

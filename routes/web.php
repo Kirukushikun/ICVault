@@ -129,6 +129,9 @@ Route::middleware('auth')->group(function () {
             Route::get('/{uuid}/rhythm', [StemSongController::class, 'rhythm'])->name('rhythm');
             Route::put('/{uuid}/rhythm', [StemSongController::class, 'appendRhythm'])->name('rhythm.append');
             Route::delete('/{uuid}/rhythm', [StemSongController::class, 'dropRhythm'])->name('rhythm.destroy');
+            Route::get('/{uuid}/clips', [StemSongController::class, 'clips'])->name('clips');
+            Route::put('/{uuid}/clips', [StemSongController::class, 'appendClips'])->name('clips.append');
+            Route::delete('/{uuid}/clips', [StemSongController::class, 'dropClips'])->name('clips.destroy');
         });
 
         // A standalone project's page, loaded by the frame on its project page.

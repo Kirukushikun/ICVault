@@ -27,4 +27,10 @@ class StemSong extends Model
     {
         return "stem-songs/{$this->user_id}/{$this->uuid}.rhythm";
     }
+
+    /** The separate clips the rhythm part is mixed from, kept so they can be moved or removed later. */
+    public function clipsPath(): string
+    {
+        return "stem-songs/{$this->user_id}/{$this->uuid}.clips";
+    }
 }

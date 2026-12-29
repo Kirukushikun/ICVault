@@ -186,6 +186,8 @@
   .play:hover{background:#f43f5e}
   .player input{flex:1;min-width:0}
   .player .mono{font-size:13px;flex:none}
+  .master{flex:none;display:flex;align-items:center;gap:8px;color:#a1a1aa}
+  .master input{flex:none;width:96px}
 
   .stems{display:flex;flex-direction:column;gap:6px}
   .stem{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;padding:10px 12px 10px 14px;background:#16161d;border:1px solid #23232c;border-radius:12px;transition:opacity .15s}
@@ -197,16 +199,16 @@
   .stem .ctl{display:flex;align-items:center;gap:8px;flex:1 0 auto;justify-content:flex-end}
   .stem .ctl input{width:120px}
   .stem .vol{width:32px;text-align:right;font-size:12px;color:#a1a1aa}
-  /* The rhythm lane: one clip of your own, dragged along the song to where it starts. */
-  .stem.rhythm{border-style:dashed;border-color:#3b2234}
+  /* The rhythm part: a track like the rest, made in its own editor. Without one, a dashed row to start it. */
+  .stem.rhythm.empty{border-style:dashed;border-color:#3b2234}
   .wave.lane{position:relative;display:block;background:#101016;border-radius:8px;overflow:hidden}
-  .lane .clip{position:absolute;top:0;bottom:0;min-width:6px;display:flex;align-items:center;gap:1px;padding:0 3px;background:#2a1224;border:1px solid #f472b6;border-radius:7px;cursor:grab;touch-action:none}
-  .lane .clip:focus-visible{outline:2px solid #fafafa;outline-offset:1px}
-  .lane .clip.drag{cursor:grabbing;background:#3a1730}
+  .lane .clip{position:absolute;top:0;bottom:0;min-width:6px;display:flex;align-items:center;gap:1px;padding:0 3px;background:#2a1224;border:1px solid #f472b6;border-radius:7px}
   .lane .clip b{flex:1;min-width:0;border-radius:2px;background:#5b2a4c}
+  /* mixed from clips: the whole song long, so it reads like any other track */
+  .lane .clip.full{left:0;width:100%;padding:0;gap:2px;background:transparent;border:0;border-radius:0}
+  .lane .clip.full b{background:#33333d}
   .lane.add{display:flex;align-items:center;justify-content:center;gap:8px;border:1px dashed #3f3f4a;color:#a1a1aa;font-size:13px;cursor:pointer}
   .lane.add:hover{border-color:#f472b6;color:#fafafa}
-  .stem .rat{font-size:12px;color:#f9a8d4;min-width:58px}
   .tog.m[aria-pressed=true]{background:#3f3f46;color:#fff}
   .tog.s[aria-pressed=true]{background:#fbbf24;color:#111;border-color:#fbbf24}
   .tog.dl{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 10px}
@@ -372,6 +374,38 @@
   .lv-back{display:flex;align-items:center;gap:10px;font-size:13px;color:#a1a1aa}
   .lv-back input{width:110px}
 
+  /* the rhythm editor */
+  #mix{width:min(1180px,96vw);max-height:94vh;overflow:auto}
+  #mix[open]{display:flex;flex-direction:column;gap:12px}
+  #mix label{flex-direction:row;align-items:center;gap:8px}
+  #mix input[type=range]{height:auto;padding:0;border:0;background:none;width:140px;cursor:pointer}
+  .mx-top{display:flex;flex-direction:column;gap:4px}
+  .mx-sub{font-size:13px;color:#a1a1aa}
+  .mx-bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .mx-bar .mono{font-size:13px;color:#fafafa;min-width:62px}
+  .mx-zoom{margin-left:auto;font-size:12px;color:#a1a1aa}
+  .mx-play{width:40px;height:40px}
+  .mx-scroll{overflow-x:auto;overflow-y:hidden;border:1px solid #26262f;border-radius:12px;background:#0b0b10}
+  .mx-tl{position:relative;min-width:100%}
+  .mx-ruler{position:relative;height:24px;border-bottom:1px solid #1f1f27;cursor:pointer;overflow:hidden}
+  .mx-ruler span{position:absolute;top:5px;height:14px;padding-left:4px;border-left:1px solid #33333d;font:500 10px/14px 'JetBrains Mono',monospace;color:#71717a;pointer-events:none}
+  .mx-song{display:flex;align-items:center;height:76px;cursor:pointer;background-repeat:repeat-x}
+  .mx-song.beats{background-image:linear-gradient(90deg,rgba(255,255,255,.1) 1px,transparent 1px)}
+  .mx-song:not(.beats){background-image:none!important}
+  .mx-song b{flex:1;min-width:0;background:#3a3a46}
+  .mx-lane{position:relative;border-top:1px solid #1f1f27}
+  .mx-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px;color:#71717a;text-align:center;padding:0 12px;pointer-events:none}
+  .mx-clip{position:absolute;height:40px;min-width:10px;display:flex;align-items:center;gap:1px;padding:0 3px;overflow:hidden;background:#2a1224;border:1px solid #f472b6;border-radius:8px;cursor:grab;touch-action:none;color:#fbcfe8}
+  .mx-clip.sel{background:#4a1d3c;outline:2px solid #fafafa;outline-offset:1px}
+  .mx-clip.drag{cursor:grabbing}
+  .mx-clip:focus-visible{outline:2px solid #fafafa;outline-offset:1px}
+  .mx-clip b{flex:1;min-width:0;border-radius:1px;background:#a34f87;pointer-events:none}
+  .mx-clip .nm{position:absolute;left:6px;top:2px;max-width:calc(100% - 12px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:600;text-shadow:0 1px 2px #000;pointer-events:none;z-index:1}
+  .mx-head{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#e11d48;pointer-events:none;z-index:3}
+  .mx-info{display:flex;align-items:center;gap:14px;flex-wrap:wrap;min-height:36px;font-size:13px;color:#e4e4e7}
+  .mx-info .mono{font-size:12px;color:#f9a8d4}
+  .mx-hint{font-size:12px;color:#a1a1aa}
+  .mx-acts{display:flex;justify-content:flex-end;gap:8px}
   /* placeholders: grey shapes with a light sweep, shown while the library or a song loads */
   .sk-b{display:block;border-radius:6px;background:linear-gradient(90deg,#1b1b23 0%,#262630 50%,#1b1b23 100%) 0 0/200% 100%;animation:sk 1.3s ease-in-out infinite}
   @keyframes sk{from{background-position:200% 0}to{background-position:-200% 0}}
@@ -385,7 +419,12 @@
   .sk-lyr{display:flex;flex-direction:column;gap:14px;padding:18px;background:#16161d;border:1px solid #26262f;border-radius:14px;height:260px;overflow:hidden}
   .sk-stem{height:54px;border-radius:12px}
   .sk-note{font-size:12px;color:#a1a1aa}
-  #result.loading{display:none!important}
+  #result.loading,#lvBody.loading{display:none!important}
+  /* live mode: the lyrics area holds placeholder lines, and the controls wait, while the next song opens */
+  .lv-skel{gap:26px;padding:18px 0;overflow:hidden}
+  .sk-ln{display:flex;flex-direction:column;gap:8px}
+  #live.opening .lv-foot,#live.opening .lv-secs{opacity:.45;pointer-events:none}
+  #live.opening #lvNote{visibility:hidden}
   @media(prefers-reduced-motion:reduce){.sk-b{animation:none}}
   @media(max-width:900px){.side{max-width:none}}
   @media(max-width:640px){
@@ -493,7 +532,7 @@
     /* Nothing is downloaded to a phone as files. */
     #all,.stem .dl{display:none}
     /* A rhythm part is added and placed on a computer; a phone just plays it. */
-    .stem.rhythm.empty,.stem .rp,.stem .rx,.stem .rat{display:none}
+    .stem.rhythm.empty,.stem .rp,.stem .rx{display:none}
 
     .page{padding:12px 8px 24px;gap:12px}
     header{gap:8px}
@@ -539,6 +578,8 @@
     /* The player stays at the foot of the screen while the lyrics are read. */
     .player{position:sticky;bottom:0;z-index:5;gap:10px;padding:8px 10px;background:#121218;border:1px solid #23232c;border-radius:14px}
     .play{width:46px;height:46px}
+    .master{gap:6px}
+    .master input{width:64px}
 
     .stem{gap:8px;padding:6px 8px 6px 10px;flex-wrap:nowrap}
     .stem .who{width:92px;gap:6px;font-size:13px}
@@ -689,10 +730,11 @@
           <span class="mono" id="time" style="color:#fafafa">0:00</span>
           <input type="range" id="seek" min="0" max="1000" step="1" value="0" aria-label="Position">
           <span class="mono" id="length" style="color:#a1a1aa">0:00</span>
+          <label class="master" title="Master volume, the same one live mode uses"><svg class="ti" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></svg><input type="range" id="master" min="0" max="100" value="80" aria-label="Master volume"></label>
         </div>
 
         <div class="stems" id="stems"></div>
-        <input type="file" id="rhythmFile" accept="audio/*,video/*" class="hidden">
+        <input type="file" id="rhythmFile" accept="audio/*,video/*" class="hidden" multiple>
       </section>
     </div>
   </div>
@@ -707,6 +749,27 @@
   <button type="button" role="menuitem" id="menuLocal"><svg class="ti" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 12.5-5-5"/><path d="m9.5 12.5 5-5"/><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M12 17v4"/><path d="M8 21h8"/></svg>Remove from this device</button>
   <button type="button" role="menuitem" id="menuServer"><svg class="ti" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.94 5.274A7 7 0 0 1 15.71 10h1.79a4.5 4.5 0 0 1 4.222 6.057"/><path d="M18.796 18.81A4.5 4.5 0 0 1 17.5 19H9A7 7 0 0 1 5.79 5.78"/><path d="m2 2 20 20"/></svg>Remove from server</button>
 </div>
+
+<dialog id="mix" aria-labelledby="mixTitle">
+  <section class="mx-top"><h3 id="mixTitle">Rhythm parts</h3><span class="mx-sub">Place your own audio on the song. When you're done, the clips play as one track.</span></section>
+  <section class="mx-bar">
+    <button type="button" class="play mx-play" id="mixPlay" aria-label="Play"></button>
+    <span class="mono" id="mixTime">0:00.0</span>
+    <button type="button" class="ghost" id="mixAdd"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Add clips</button>
+    <label class="mx-zoom">Zoom <input type="range" id="mixZoom" min="1" max="12" step="0.5" value="1" aria-label="Zoom the timeline"></label>
+  </section>
+  <section class="mx-scroll" id="mixScroll">
+    <section class="mx-tl" id="mixTl">
+      <section class="mx-ruler" id="mixRuler" aria-hidden="true"></section>
+      <section class="mx-song" id="mixSong" aria-label="The song"></section>
+      <section class="mx-lane" id="mixLane" aria-label="Rhythm clips"></section>
+      <i class="mx-head" id="mixHead"></i>
+    </section>
+  </section>
+  <section class="mx-info" id="mixInfo"></section>
+  <p class="err" id="mixErr" role="alert"></p>
+  <section class="mx-acts"><button type="button" class="ghost" id="mixCancel">Cancel</button><button type="button" class="ghost red" id="mixDone">Done</button></section>
+</dialog>
 
 <dialog id="details" aria-labelledby="detailsHead">
   <form id="detailsForm" method="dialog">
@@ -783,6 +846,7 @@
         </div>
       </div>
       <div class="lv-body" id="lvBody"></div>
+      <div class="lv-body lv-skel hidden" id="lvSkel" role="status" aria-label="Opening the song"><span class="sk-b" style="width:96px;height:12px"></span><span class="sk-ln"><span class="sk-b" style="width:34px;height:14px"></span><span class="sk-b" style="width:62%;height:26px"></span></span><span class="sk-ln"><span class="sk-b" style="width:46px;height:14px"></span><span class="sk-b" style="width:74%;height:26px"></span></span><span class="sk-ln"><span class="sk-b" style="width:30px;height:14px"></span><span class="sk-b" style="width:54%;height:26px"></span></span><span class="sk-ln"><span class="sk-b" style="width:40px;height:14px"></span><span class="sk-b" style="width:68%;height:26px"></span></span><span class="sk-ln"><span class="sk-b" style="width:34px;height:14px"></span><span class="sk-b" style="width:58%;height:26px"></span></span><span class="sk-ln"><span class="sk-b" style="width:44px;height:14px"></span><span class="sk-b" style="width:72%;height:26px"></span></span></div>
       <span class="lv-note" id="lvNote"></span>
     </section>
   </div>
@@ -795,7 +859,7 @@
     </div>
     <span class="lv-time"><b id="lvTime" style="font-weight:500">0:00</b> <span>/ <span id="lvLen">0:00</span></span></span>
     <button type="button" class="pill" id="lvCount" aria-pressed="true">Count-in</button>
-    <label class="lv-back">Backing <input type="range" id="lvBack" min="0" max="100" value="80" aria-label="Backing track volume"></label>
+    <label class="lv-back" title="The same master volume as the song page">Master <input type="range" id="lvBack" min="0" max="100" value="80" aria-label="Master volume"></label>
   </div>
 </div>
 
@@ -1230,6 +1294,8 @@ async function upload(song) {
   // A rhythm part added before the song was saved goes up after it.
   const part = song.rhythm && await store('audio', 'readonly', s => s.get(rhythmKey(song.id)));
   if (part) { note(song.id, 'Saving the rhythm part to the server…'); await sendRhythm(song, packSong(part)); }
+  const set = song.rhythm?.clips && await store('audio', 'readonly', s => s.get(clipsKey(song.id)));
+  if (set) await sendClips(song, packSong(set));
   if (song.vm.dirty) pushSoon(song);
 }
 
@@ -1458,6 +1524,11 @@ function renderLibrary() {
   // While a song opens, a placeholder takes the place of the player.
   $('openSkel').classList.toggle('hidden', !opening);
   $('result').classList.toggle('loading', !!opening);
+  // The same wait in live mode, where the lyrics are what's replaced.
+  const wait = liveOn && !!opening;
+  $('lvSkel').classList.toggle('hidden', !wait);
+  $('lvBody').classList.toggle('loading', wait);
+  $('live').classList.toggle('opening', wait);
   document.querySelectorAll('[data-sort]').forEach(b => b.setAttribute('aria-pressed', b.dataset.sort === sortBy));
   const q = $('libQ').value.trim().toLowerCase();
   const hit = x => !q || `${x.title} ${x.artist}`.toLowerCase().includes(q);
@@ -1955,6 +2026,8 @@ async function openSong(id) {
   } catch (e) {
     console.error(e);
     if (opening === id) $('err').textContent = `Couldn't open ${meta.title}: ${e.message || e}`;
+    // Live mode goes back to the song that is still open.
+    if (opening === id && liveOn && current) liveBuild();
   } finally {
     if (opening === id) opening = null;
     renderLibrary();
@@ -2002,15 +2075,15 @@ function renderStems() {
     </div></div>`;
     const r = current.rhythm;
     return `<div class="stem rhythm" data-i="${i}">${who(t, RHYTHM.key)}
-    <div class="wave lane"><div class="clip" tabindex="0" role="slider" aria-label="Where the rhythm part starts. Drag it, or use the arrow keys." aria-valuetext="Starts at ${stamp(r.at)}" title="${esc(r.name || 'Rhythm part')}" style="${clipStyle(r)}">${barHtml(r.bars, Math.max(...r.bars) || 1)}</div></div>
-    <div class="ctl"><span class="rat mono" title="Where it starts">${stamp(r.at)}</span>${ctl(t)}
-      <button type="button" class="tog rp" title="Replace it with another file">Replace</button>
+    <div class="wave lane" aria-hidden="true"><div class="clip${r.clips ? ' full' : ''}" style="${clipStyle(r)}">${barHtml(r.bars, Math.max(...r.bars) || 1)}</div></div>
+    <div class="ctl">${ctl(t)}
+      <button type="button" class="tog rp" title="Place, move or remove the clips">Edit</button>
       <button type="button" class="tog rx" aria-label="Remove the rhythm part">${CROSS}</button>
     </div></div>`;
   });
   // No rhythm part yet, or one this device couldn't get.
   if (!tracks.some(t => t.rhythm)) rows.push(`<div class="stem rhythm empty">${who(RHYTHM, '')}
-    <button type="button" class="wave lane add" data-add>${PLUS}${current.rhythm ? "The rhythm part couldn't be loaded here. Add it again" : 'Add your own rhythm part: an audio file you place on the song'}</button></div>`);
+    <button type="button" class="wave lane add" data-add>${PLUS}${current.rhythm ? "The rhythm part couldn't be loaded here. Add it again" : 'Add your own rhythm parts: audio clips you place on the song'}</button></div>`);
   $('stems').innerHTML = rows.join('');
   lit = litR = -1;
 }
@@ -2020,14 +2093,14 @@ function levels() {
   tracks.forEach((t, i) => {
     let on = solo ? t.solo : !t.mute, v = t.vol / 100;
     // Live mode: your own parts drop out, and the rest is the backing track.
-    if (liveOn && !modal) { on = !mine.has(t.name); v = backVol / 100 * partVol(t.name) / 100; }
+    if (liveOn && !modal) { on = !mine.has(t.name); v = partVol(t.name) / 100; }
     t.gain.gain.value = on ? v : 0;
     $('stems').children[i]?.classList.toggle('quiet', !on);
   });
 }
 $('stems').addEventListener('click', e => {
   const b = e.target.closest('button'), t = tracks[e.target.closest('.stem')?.dataset.i];
-  if (b && (b.dataset.add !== undefined || b.classList.contains('rp'))) return $('rhythmFile').click();
+  if (b && (b.dataset.add !== undefined || b.classList.contains('rp'))) return openMix();
   if (b?.classList.contains('rx')) return removeRhythm();
   if (!b || !t) return;
   if (b.classList.contains('dl')) return wav(t);
@@ -2128,90 +2201,296 @@ async function pack(l, r) {
       ...(desc ? { description: new Uint8Array(ArrayBuffer.isView(desc) ? desc.buffer.slice(desc.byteOffset, desc.byteOffset + desc.byteLength) : desc) } : {}) },
   };
 }
-async function addRhythm(file) {
-  const song = current;
-  if (!song || !file) return;
-  $('err').textContent = '';
-  note(song.id, 'Adding the rhythm part…');
-  try {
-    const audio = await decode(await file.arrayBuffer());
-    if (audio.seconds > MAX_MINUTES * 60) throw new Error(`it's longer than ${MAX_MINUTES} minutes.`);
-    const rec = { id: rhythmKey(song.id), tracks: [{ name: 'Rhythm', ...(await pack(audio.left, audio.right)) }] };
-    const blob = packSong(rec);
-    rec.bytes = blob.size;
-    // On the server first, so other devices never find details pointing at audio that isn't there.
-    if (song.vm) { note(song.id, 'Saving the rhythm part to the server…'); await sendRhythm(song, blob); }
-    await store('audio', 'readwrite', s => s.put(rec));
-    // A replacement keeps the place; a new one starts where the song is now.
-    const at = song.rhythm?.at ?? (current === song ? +now().toFixed(2) : 0);
-    song.rhythm = { at, seconds: audio.seconds, name: file.name.slice(0, 120), bytes: blob.size, bars: barsOf(audio.left, audio.right) };
-    await saveMeta(song);
-    if (current === song) {
-      const buffer = ac.createBuffer(2, audio.left.length, RATE);
-      buffer.copyToChannel(audio.left, 0); buffer.copyToChannel(audio.right, 1);
-      setRhythm(buffer);
+const clipsKey = id => `${id}:clips`;
+// In pieces, like the rhythm part: the clips it was mixed from, for editing it again.
+async function sendClips(song, blob) {
+  for (let at = 0, failed = 0; at < blob.size;) {
+    try {
+      const { received } = await (await ask(`/${song.id}/clips?offset=${at}&bytes=${blob.size}`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: blob.slice(at, at + PIECE),
+      })).json();
+      if (received <= at) throw new Error('The server stopped taking the rhythm clips.');
+      at = received; failed = 0;
+    } catch (e) {
+      if ((e.status && e.status < 500) || ++failed > 4) throw e;
+      await new Promise(ok => setTimeout(ok, 500 * 2 ** failed));
     }
+  }
+}
+// A decoded buffer as two arrays at the page's own rate, whatever rate it came in.
+function atRate(buffer) {
+  const out = [0, 1].map(c => buffer.getChannelData(Math.min(c, buffer.numberOfChannels - 1)));
+  if (buffer.sampleRate === RATE) return { left: out[0], right: out[1] };
+  const k = buffer.sampleRate / RATE, n = Math.floor(out[0].length / k);
+  const [left, right] = out.map(src => Float32Array.from({ length: n }, (_, i) => { const j = i * k, a = Math.floor(j), f = j - a; return src[a] * (1 - f) + (src[a + 1] ?? src[a]) * f; }));
+  return { left, right };
+}
+const clipPeaks = (l, r, n) => {
+  const per = Math.max(1, Math.floor(l.length / n)), out = [];
+  for (let b = 0; b < n; b++) { let m = 0; for (let i = b * per, e = Math.min(l.length, i + per); i < e; i += 8) m = Math.max(m, Math.abs(l[i]) + Math.abs(r[i])); out.push(m / 2); }
+  return out;
+};
+const newClip = (name, audio, at) => {
+  const left = audio.left, right = audio.right;
+  return { id: crypto.randomUUID(), name, at, left, right, seconds: left.length / RATE, peaks: clipPeaks(left, right, Math.max(8, Math.min(300, Math.round(left.length / RATE * 10)))) };
+};
+const clipMeta = ({ id, name, at, seconds }) => ({ id, name, at: +at.toFixed(3), seconds: +seconds.toFixed(3) });
+
+// The clips of a song's rhythm part: from here or the server; or, for a part made as one clip, that clip.
+async function loadClips(meta) {
+  const r = meta.rhythm;
+  if (r.clips) {
+    try {
+      let rec = await store('audio', 'readonly', s => s.get(clipsKey(meta.id)));
+      if ((!rec || rec.bytes !== r.clipsBytes) && meta.vm) {
+        const res = await ask(`/${meta.id}/clips`);
+        rec = { ...unpackSong(clipsKey(meta.id), await res.arrayBuffer()), bytes: r.clipsBytes };
+        await store('audio', 'readwrite', s => s.put(rec));
+      }
+      const out = [];
+      for (const t of rec?.tracks || []) {
+        const info = r.clips.find(c => c.id === t.name);
+        if (info) out.push({ ...newClip(info.name, atRate(await unpack(t)), info.at), id: info.id });
+      }
+      if (out.length) return out;
+    } catch (e) { console.warn('[stem-splitter] rhythm clips:', e); }
+  }
+  // Made as one clip, or the clips aren't here: the part as it plays now becomes one clip.
+  const buffer = tracks.find(t => t.rhythm)?.buffer ?? await loadRhythm(meta);
+  return buffer ? [newClip(r.name || 'Rhythm', atRate(buffer), r.clips ? 0 : r.at)] : [];
+}
+
+/* ---------- the rhythm editor ---------- */
+// A window over the song: its waveform on top, and under it the clips, each dragged to where it
+// plays. They play with the song as you go. Done mixes them into the one rhythm track.
+let mix = null, mixDrag = null;
+const mixRows = () => {
+  const ends = [], rows = new Map();
+  for (const c of [...mix.clips].sort((a, b) => a.at - b.at)) {
+    let k = ends.findIndex(e => e <= c.at + 0.01);
+    if (k < 0) k = ends.length;
+    ends[k] = c.at + c.seconds; rows.set(c.id, k);
+  }
+  return { rows, count: Math.max(1, ends.length) };
+};
+const snapAt = (t, free) => {
+  const beats = current.beats?.times || [];
+  if (!free && beats.length) t = beats.reduce((a, b) => Math.abs(b - t) < Math.abs(a - t) ? b : a);
+  return +Math.max(0, Math.min(length - 0.25, t)).toFixed(3);
+};
+function songPeaks(n = 1200) {
+  const chans = tracks.filter(t => !t.rhythm).map(t => t.buffer.getChannelData(0));
+  const per = Math.max(1, Math.floor(chans[0].length / n)), out = [];
+  for (let b = 0; b < n; b++) { let m = 0; for (let i = b * per, e = i + per; i < e; i += 16) { let v = 0; for (const c of chans) v += Math.abs(c[i] || 0); m = Math.max(m, v); } out.push(m); }
+  const top = Math.max(...out) || 1;
+  return out.map(v => v / top);
+}
+function drawMix() {
+  const beats = current.beats, bw = beats?.period ? beats.period / length * 100 : 0;
+  $('mixSong').innerHTML = mix.peaks.map(v => `<b style="height:${Math.round(6 + 94 * v ** 0.7)}%"></b>`).join('');
+  $('mixSong').style.backgroundImage = bw ? 'linear-gradient(90deg, rgba(255,255,255,.1) 1px, transparent 1px)' : '';
+  $('mixSong').style.backgroundSize = `${bw}% 100%`;
+  $('mixSong').style.backgroundPosition = `${(beats?.times?.[0] ?? 0) / length * 100}% 0`;
+  mixZoom(); drawClips();
+}
+// The width, the time marks and the beat lines follow the zoom.
+function mixZoom() {
+  $('mixTl').style.width = `${mix.zoom * 100}%`;
+  const w = $('mixTl').clientWidth, steps = [1, 2, 5, 10, 15, 30, 60, 120], step = steps.find(s => s * w / length >= 80) ?? 120;
+  $('mixRuler').innerHTML = Array.from({ length: Math.floor(length / step) + 1 }, (_, k) => `<span style="left:${(k * step / length * 100).toFixed(3)}%">${fmt(k * step)}</span>`).join('');
+  const beats = current.beats;
+  $('mixSong').classList.toggle('beats', !!beats?.period && beats.period * w / length >= 9);
+}
+function drawClips() {
+  const { rows, count } = mixRows();
+  $('mixLane').style.height = `${count * 46 + 10}px`;
+  $('mixLane').innerHTML = mix.clips.length ? mix.clips.map(c => {
+    const top = 5 + rows.get(c.id) * 46;
+    return `<button type="button" class="mx-clip${mix.picked === c.id ? ' sel' : ''}" data-id="${c.id}" style="left:${(c.at / length * 100).toFixed(3)}%;width:${(c.seconds / length * 100).toFixed(3)}%;top:${top}px" title="${esc(c.name)}"><span class="nm">${esc(c.name)}</span>${c.peaks.map(v => `<b style="height:${Math.round(8 + 80 * Math.min(1, v * 1.6) ** 0.7)}%"></b>`).join('')}</button>`;
+  }).join('') : '<span class="mx-empty">No clips yet. Add one, then drag it to where it should play.</span>';
+  drawInfo();
+}
+// What's said under the clips: the picked one's details, or how to use them.
+function drawInfo() {
+  const c = mix.clips.find(x => x.id === mix.picked);
+  $('mixInfo').innerHTML = c
+    ? `<b>${esc(c.name)}</b><span class="mono">starts ${stamp(c.at)}</span><span class="mono">${stamp(c.seconds)} long</span><button type="button" class="ghost" data-do="remove">${CROSS}Remove</button><span class="mx-hint">← → move it a beat (Alt: a tenth of a second)</span>`
+    : '<span class="mx-hint">Drag a clip to place it. It snaps to the beat; hold Alt to place it freely. Click the waveform or the time marks to jump there.</span>';
+}
+function drawHead(t) {
+  $('mixHead').style.left = `${(t / length * 100).toFixed(3)}%`;
+  $('mixTime').textContent = stamp(t);
+  // A zoomed-in song carries the view along with the playhead.
+  const box = $('mixScroll'), x = t / length * $('mixTl').clientWidth;
+  if (play && (x < box.scrollLeft || x > box.scrollLeft + box.clientWidth - 40)) box.scrollLeft = x - box.clientWidth / 4;
+}
+// All the clips as one stereo buffer the length of the song.
+function mixDown() {
+  const n = Math.ceil(length * RATE), buffer = ac.createBuffer(2, n, RATE), L = buffer.getChannelData(0), R = buffer.getChannelData(1);
+  for (const c of mix.clips) {
+    const from = Math.round(c.at * RATE), upTo = Math.min(c.left.length, n - from);
+    for (let i = 0; i < upTo; i++) { L[from + i] += c.left[i]; R[from + i] += c.right[i]; }
+  }
+  for (let i = 0; i < n; i++) { L[i] = Math.max(-1, Math.min(1, L[i])); R[i] = Math.max(-1, Math.min(1, R[i])); }
+  return buffer;
+}
+// The song plays with the clips as they stand now.
+function previewMix() {
+  mix.changed = true;
+  if (!mix.clips.length) { delete current.rhythm; return setRhythm(null); }
+  const buffer = mixDown();
+  current.rhythm = { ...(current.rhythm || {}), at: 0, seconds: length, name: 'Rhythm', bars: barsOf(buffer.getChannelData(0), buffer.getChannelData(1)), clips: mix.clips.map(clipMeta) };
+  setRhythm(buffer);
+}
+async function openMix() {
+  if (!current || mix) return;
+  const song = current;
+  mix = { clips: [], picked: null, zoom: 1, changed: false, saving: false, saved: song.rhythm ? structuredClone(song.rhythm) : null, before: tracks.find(t => t.rhythm)?.buffer };
+  $('mixErr').textContent = '';
+  $('mixTitle').textContent = `Rhythm parts · ${song.title}`;
+  $('mixZoom').value = 1; $('mixDone').disabled = false; $('mixDone').textContent = 'Done';
+  playIcon();
+  $('mix').showModal();
+  try {
+    mix.peaks = songPeaks();
+    if (song.rhythm) mix.clips = await loadClips(song);
+  } catch (e) { console.error(e); $('mixErr').textContent = `Couldn't load the clips: ${e.message || e}`; }
+  drawMix(); drawHead(now());
+}
+function closeMix() { stop(); mix = null; $('mix').close(); show(); }
+// Closing without Done puts the rhythm part back as it was.
+function cancelMix() {
+  if (!mix || mix.saving) return;
+  if (mix.changed) {
+    if (mix.saved) current.rhythm = mix.saved; else delete current.rhythm;
+    setRhythm(mix.before || null);
+  }
+  closeMix();
+}
+// Mixes the clips into the one rhythm track and keeps both, here and on the server.
+async function saveMix(song, clips) {
+  if (!clips.length) return dropRhythm(song);
+  const mixed = mixDown(), L = mixed.getChannelData(0), R = mixed.getChannelData(1);
+  const part = { id: rhythmKey(song.id), tracks: [{ name: 'Rhythm', ...(await pack(L, R)) }] }, partBlob = packSong(part);
+  part.bytes = partBlob.size;
+  const set = { id: clipsKey(song.id), tracks: [] };
+  for (const c of clips) set.tracks.push({ name: c.id, ...(await pack(c.left, c.right)) });
+  const setBlob = packSong(set);
+  set.bytes = setBlob.size;
+  // On the server first, so other devices never find details pointing at audio that isn't there.
+  if (song.vm) { await sendRhythm(song, partBlob); await sendClips(song, setBlob); }
+  await store('audio', 'readwrite', s => s.put(part));
+  await store('audio', 'readwrite', s => s.put(set));
+  song.rhythm = { at: 0, seconds: length, name: 'Rhythm', bytes: part.bytes, bars: barsOf(L, R), clips: clips.map(clipMeta), clipsBytes: set.bytes };
+  await saveMeta(song);
+}
+async function finishMix() {
+  if (!mix || mix.saving) return;
+  const song = current;
+  mix.saving = true;
+  $('mixDone').disabled = true; $('mixDone').textContent = 'Saving…'; $('mixErr').textContent = '';
+  note(song.id, 'Saving the rhythm part…');
+  try {
+    if (mix.changed) await saveMix(song, mix.clips);
+    mix.saving = false;
+    closeMix();
+    renderStems(); levels();
   } catch (e) {
-    complain(song, 'add the rhythm part to', e);
+    console.error(e);
+    mix.saving = false;
+    $('mixErr').textContent = `Couldn't save it: ${e.message || e}`;
+    $('mixDone').disabled = false; $('mixDone').textContent = 'Done';
   } finally { note(song.id); }
 }
-$('rhythmFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; addRhythm(f); };
-async function removeRhythm() {
-  const song = current;
-  if (!song?.rhythm || !confirm('Remove the rhythm part from this song?')) return;
-  try {
-    if (song.vm) await ask(`/${song.id}/rhythm`, { method: 'DELETE' });
-  } catch (e) { if (e.status !== 404) return complain(song, 'remove the rhythm part from', e); }
+async function addClips(files) {
+  if (!mix) return;
+  $('mixErr').textContent = '';
+  for (const file of files) {
+    try {
+      const audio = await decode(await file.arrayBuffer());
+      if (audio.seconds > MAX_MINUTES * 60) throw new Error(`it's longer than ${MAX_MINUTES} minutes.`);
+      const c = newClip(file.name.replace(/\.[^.]+$/, '').slice(0, 80), audio, snapAt(now(), false));
+      mix.clips.push(c); mix.picked = c.id;
+    } catch (e) { $('mixErr').textContent = `Couldn't read ${file.name}: ${e.message || e}`; }
+  }
+  drawClips(); previewMix();
+}
+function removeClip() {
+  if (!mix?.picked) return;
+  mix.clips = mix.clips.filter(c => c.id !== mix.picked); mix.picked = null;
+  drawClips(); previewMix();
+}
+$('rhythmFile').onchange = e => { const files = [...e.target.files]; e.target.value = ''; addClips(files); };
+$('mixAdd').onclick = () => $('rhythmFile').click();
+$('mixPlay').onclick = () => play ? stop() : start();
+$('mixDone').onclick = finishMix;
+$('mixCancel').onclick = cancelMix;
+$('mix').addEventListener('cancel', e => { e.preventDefault(); cancelMix(); });
+$('mixZoom').oninput = e => { mix.zoom = +e.target.value; mixZoom(); drawHead(now()); };
+$('mixInfo').onclick = e => { if (e.target.closest('[data-do=remove]')) removeClip(); };
+// Dragging a clip along the song; the beat catches it unless Alt is held.
+$('mixTl').addEventListener('pointerdown', e => {
+  if (!mix || e.button > 0) return;
+  const clip = e.target.closest('.mx-clip');
+  if (clip) {
+    const c = mix.clips.find(x => x.id === clip.dataset.id);
+    e.preventDefault(); clip.focus(); clip.setPointerCapture(e.pointerId);
+    if (mix.picked !== c.id) { mix.picked = c.id; document.querySelectorAll('.mx-clip.sel').forEach(x => x.classList.remove('sel')); clip.classList.add('sel'); drawInfo(); }
+    mixDrag = { clip, c, x: e.clientX, from: c.at, w: $('mixTl').clientWidth, moved: false };
+    return;
+  }
+  // The waveform and the time marks: jump there.
+  if (e.target.closest('#mixSong, #mixRuler')) {
+    const box = $('mixTl').getBoundingClientRect();
+    seek((e.clientX - box.left) / box.width * length);
+  }
+});
+$('mixTl').addEventListener('pointermove', e => {
+  if (!mixDrag) return;
+  const dx = e.clientX - mixDrag.x;
+  if (!mixDrag.moved && Math.abs(dx) < 3) return;
+  if (!mixDrag.moved) mixDrag.clip.classList.add('drag');
+  mixDrag.moved = true;
+  mixDrag.c.at = snapAt(mixDrag.from + dx / mixDrag.w * length, e.altKey);
+  mixDrag.clip.style.left = `${(mixDrag.c.at / length * 100).toFixed(3)}%`;
+  drawInfo();
+});
+const dropClip = () => {
+  if (!mixDrag) return;
+  const { clip, moved } = mixDrag;
+  mixDrag = null; clip.classList.remove('drag');
+  if (moved) { drawClips(); previewMix(); if (play) seek(now()); }
+};
+$('mixTl').addEventListener('pointerup', dropClip);
+$('mixTl').addEventListener('pointercancel', dropClip);
+$('mix').addEventListener('keydown', e => {
+  if (!mix || e.target.closest('input')) return;
+  const c = mix.clips.find(x => x.id === mix.picked);
+  if (c && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); removeClip(); }
+  else if (c && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+    e.preventDefault();
+    const by = e.key === 'ArrowLeft' ? -1 : 1, period = current.beats?.period;
+    c.at = snapAt(c.at + by * (e.altKey || !period ? 0.1 : period), true);
+    drawClips(); $('mixLane').querySelector(`[data-id="${c.id}"]`)?.focus(); previewMix(); if (play) seek(now());
+  } else if (e.key === ' ' && (e.target.closest('.mx-clip') || e.target === $('mix'))) { e.preventDefault(); $('mixPlay').click(); }
+});
+
+// Takes the rhythm part off the song, here and on the server, without asking.
+async function dropRhythm(song) {
+  if (song.vm) {
+    for (const what of ['rhythm', 'clips']) await ask(`/${song.id}/${what}`, { method: 'DELETE' }).catch(e => { if (e.status !== 404) throw e; });
+  }
   delete song.rhythm;
   await store('audio', 'readwrite', s => s.delete(rhythmKey(song.id)));
+  await store('audio', 'readwrite', s => s.delete(clipsKey(song.id)));
   await saveMeta(song);
   if (current === song) setRhythm(null);
 }
-// Moving the clip snaps its start to the song's beats; hold Alt to place it freely.
-function placeRhythm(to, snap) {
-  const r = current.rhythm, beats = current.beats?.times || [];
-  if (snap && beats.length) to = beats.reduce((a, b) => Math.abs(b - to) < Math.abs(a - to) ? b : a);
-  r.at = +Math.max(0.25 - r.seconds, Math.min(length - 0.25, to)).toFixed(3);
-  const clip = $('stems').querySelector('.clip');
-  if (!clip) return;
-  clip.style.left = `${(r.at / length * 100).toFixed(3)}%`;
-  clip.setAttribute('aria-valuetext', `Starts at ${stamp(r.at)}`);
-  $('stems').querySelector('.rat').textContent = stamp(r.at);
-  litR = -1; show();
+async function removeRhythm() {
+  const song = current;
+  if (!song?.rhythm || !confirm('Remove the rhythm part from this song?')) return;
+  try { await dropRhythm(song); } catch (e) { complain(song, 'remove the rhythm part from', e); }
 }
-// Saved once it's let go; a song that is playing carries on with the clip in its new place.
-function rhythmMoved() { saveMeta(current); if (play) seek(now()); }
-let held = null;
-$('stems').addEventListener('pointerdown', e => {
-  const clip = e.target.closest('.clip');
-  if (!clip || !current?.rhythm || e.button > 0) return;
-  e.preventDefault(); clip.focus(); clip.setPointerCapture(e.pointerId);
-  held = { clip, x: e.clientX, from: current.rhythm.at, w: clip.parentNode.clientWidth, moved: false };
-  clip.classList.add('drag');
-});
-$('stems').addEventListener('pointermove', e => {
-  if (!held) return;
-  const dx = e.clientX - held.x;
-  if (!held.moved && Math.abs(dx) < 3) return;
-  held.moved = true;
-  placeRhythm(held.from + dx / held.w * length, !e.altKey);
-});
-const letGoClip = () => {
-  if (!held) return;
-  const { clip, moved } = held;
-  held = null; clip.classList.remove('drag');
-  if (moved) rhythmMoved();
-};
-$('stems').addEventListener('pointerup', letGoClip);
-$('stems').addEventListener('pointercancel', letGoClip);
-// With the clip selected, the arrow keys move it a beat at a time (Alt: a tenth of a second).
-$('stems').addEventListener('keydown', e => {
-  if (!e.target.classList.contains('clip') || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
-  e.preventDefault(); e.stopPropagation();
-  const r = current.rhythm, by = e.key === 'ArrowLeft' ? -1 : 1, period = current.beats?.period;
-  placeRhythm(r.at + by * (e.altKey || !period ? 0.1 : period), false);
-  rhythmMoved();
-});
 
 // Delete asks twice: the first press turns the button into "Delete?" for a few seconds.
 let deleteArmed = null;
@@ -2234,6 +2513,7 @@ $('del').onclick = async () => {
   closeSong();
   await store('audio', 'readwrite', s => s.delete(id));
   await store('audio', 'readwrite', s => s.delete(rhythmKey(id)));
+  await store('audio', 'readwrite', s => s.delete(clipsKey(id)));
   await store('songs', 'readwrite', s => s.delete(id));
   library = library.filter(m => m.id !== id);
   setlist.ids = setlist.ids.filter(x => x !== id); saveSet();
@@ -2286,7 +2566,7 @@ function stop() {
   playIcon();
 }
 const playIcon = () => {
-  for (const id of ['play', 'lvPlay']) { $(id).innerHTML = play ? PAUSE : PLAY; $(id).setAttribute('aria-label', play ? 'Pause' : 'Play'); }
+  for (const id of ['play', 'lvPlay', 'mixPlay']) { $(id).innerHTML = play ? PAUSE : PLAY; $(id).setAttribute('aria-label', play ? 'Pause' : 'Play'); }
 };
 playIcon();
 function seek(t) { const was = !!play; stop(); offset = Math.max(0, Math.min(length, t)); if (was) start(); show(); }
@@ -2298,6 +2578,7 @@ let shown = -2, lit = -1, litR = -1;
 function show() {
   if (!current) return;
   const t = now();
+  if (mix) drawHead(t);
   if (liveOn) return liveShow(t);
   $('time').textContent = fmt(t);
   if (document.activeElement !== $('seek')) $('seek').value = length ? t / length * 1000 : 0;
@@ -2687,7 +2968,18 @@ function showLyrics(t) {
 $('lines').onclick = e => { const b = e.target.closest('[data-at]'); if (b) seek(+b.dataset.at); };
 
 /* ---------- live mode ---------- */
-let liveOn = false, liveSet = [], livePos = 0, countIn = true, backVol = 80;
+let liveOn = false, liveSet = [], livePos = 0, countIn = true;
+// The master volume: one for the song page and live mode, kept on this device.
+const MASTER_KEY = 'stem-splitter-master';
+let backVol = Number.isFinite(+localStorage.getItem(MASTER_KEY)) && localStorage.getItem(MASTER_KEY) !== null ? +localStorage.getItem(MASTER_KEY) : 80;
+function setMaster(v, save = true) {
+  backVol = Math.round(Math.max(0, Math.min(100, v)));
+  master.gain.value = backVol / 100;
+  $('master').value = $('lvBack').value = backVol;
+  if (save) localStorage.setItem(MASTER_KEY, backVol);
+}
+setMaster(backVol, false);
+$('master').oninput = e => setMaster(+e.target.value);
 const mine = new Set(['Vocals', 'Guitar']);
 // One key per track, in the order they're listed.
 const KEYS = ['q', 'w', 'e', 'r', 't', 'y'];
@@ -2737,6 +3029,10 @@ addEventListener('keydown', e => {
   if (e.target.closest?.('input:not([type=range]):not([type=checkbox]),select,textarea')) return;
   const k = KEYS.indexOf(e.key.toLowerCase());
   // The rhythm lane's own key mutes it, outside live mode.
+  if (e.key.toLowerCase() === RHYTHM.key && !e.repeat && liveOn && !modal) {
+    if (tracks.some(t => t.rhythm)) { e.preventDefault(); togglePart(RHYTHM.name); }
+    return;
+  }
   if (e.key.toLowerCase() === RHYTHM.key && !e.repeat && !(liveOn && !modal)) {
     const m = $('stems').querySelector('.stem.rhythm .m');
     if (m) { e.preventDefault(); m.click(); }
@@ -2777,7 +3073,7 @@ async function liveGo(pos) {
 $('lvPlay').onclick = () => play ? stop() : start(countIn && !modal);
 $('lvSeek').oninput = e => seek(e.target.value / 1000 * length);
 $('lvCount').onclick = () => { countIn = !countIn; $('lvCount').setAttribute('aria-pressed', countIn); };
-$('lvBack').oninput = e => { backVol = +e.target.value; levels(); };
+$('lvBack').oninput = e => setMaster(+e.target.value);
 $('lvParts').onclick = e => {
   const b = e.target.closest('[data-part]');
   if (b) togglePart(b.dataset.part);
@@ -2845,7 +3141,9 @@ $('lvBody').addEventListener('wheel', letGo, { passive: true });
 $('lvBody').addEventListener('touchmove', letGo, { passive: true });
 $('lvBody').addEventListener('pointerdown', e => { if (e.target.classList.contains('lv-list') && e.offsetX >= e.target.clientWidth) letGo(); });
 function liveParts() {
-  $('lvParts').innerHTML = TRACKS.map((t, k) => `<button type="button" class="pill" data-part="${t.name}" aria-pressed="${mine.has(t.name)}" style="--c:${t.color};--v:${partVol(t.name)}%" title="Coloured is heard. Click: mute or unmute. Drag sideways or scroll: fill the colour, its volume. Double-click: full volume."><span style="display:contents">${icon(t.name)}</span>${t.name} <kbd>${KEYS[k]}</kbd><b class="pct">${partVol(t.name)}%</b></button>`).join('');
+  // Your own rhythm part, when the song has one, sits after the six.
+  const parts = tracks.some(t => t.rhythm) ? [...TRACKS, RHYTHM] : TRACKS;
+  $('lvParts').innerHTML = parts.map((t, k) => `<button type="button" class="pill" data-part="${t.name}" aria-pressed="${mine.has(t.name)}" style="--c:${t.color};--v:${partVol(t.name)}%" title="Coloured is heard. Click: mute or unmute. Drag sideways or scroll: fill the colour, its volume. Double-click: full volume."><span style="display:contents">${icon(t.name)}</span>${t.name} <kbd>${t.key ?? KEYS[k]}</kbd><b class="pct">${partVol(t.name)}%</b></button>`).join('');
 }
 
 // Each part's own volume in live mode, on top of Backing; its colour fills its button that far.
