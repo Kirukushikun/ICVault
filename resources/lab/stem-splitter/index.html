@@ -9,11 +9,12 @@
 <meta name="theme-color" content="#C3073F">
 <!--
   Test build: splits a song into six tracks with Meta's HT-Demucs (6-source, MIT)
-  running in this browser through onnxruntime-web, then finds its chords, key and
-  beat. A YouTube link's audio is fetched by ICVault (yt-dlp); the splitting runs
-  on this computer. The model is downloaded once and kept in the browser's cache.
-  Every split song is kept in the browser's IndexedDB, its tracks compressed to
-  Opus with WebCodecs. Lyrics come from LRCLIB. Transposing uses SoundTouch's
+  running in this browser through onnxruntime-web, then finds its beat. A YouTube
+  link's audio is fetched by ICVault (yt-dlp); the splitting runs on this computer.
+  The model is downloaded once and kept in the browser's cache. Every split song is
+  kept in the browser's IndexedDB, its tracks compressed to Opus with WebCodecs.
+  Its chords and lyrics are pasted in as a chart, then timed to the song by tapping
+  along in the editor. Transposing uses SoundTouch's
   AudioWorklet (MPL-2.0), loaded the first time the pitch is changed. This page
   opens on its own, not inside ICVault's frame, so it can use every processor core.
 -->
@@ -161,11 +162,14 @@
   #lines .solo .cl{gap:2px 14px}
   #lines .solo .cl b{font-size:17px}
   .lines:empty{display:none}
-  .lines .sheet-chords{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px}
-  .lines .sheet-chords button{display:inline-block;border:1px solid #26262f;font:700 18px 'Space Grotesk',sans-serif;color:#d4d4d8;padding:6px 14px}
-  .lines .sheet-chords button.cur{border-color:#e11d48}
-  .lines .plain{white-space:pre-wrap;color:#d4d4d8;font-size:15px;line-height:1.6;padding:16px 16px 0}
   .lyr-note{font-size:12px;color:#a1a1aa}
+  .lyr-top>div{display:flex;gap:8px}
+  /* Pasting a chart: wide, with the text in a typewriter face so chords stay over their words. */
+  dialog.wide{width:min(760px,94vw)}
+  dialog .dlg-note{font-size:13px;color:#a1a1aa}
+  dialog textarea{width:100%;min-height:min(52vh,460px);padding:12px 14px;border-radius:10px;border:1px solid #2e2e38;background:#0b0b10;color:#fafafa;font:500 13px/1.5 'JetBrains Mono',ui-monospace,monospace;white-space:pre;overflow:auto;resize:vertical;outline:none;tab-size:8}
+  dialog textarea:focus{border-color:#e11d48}
+  dialog .err:empty{display:none}
 
   .player{display:flex;align-items:center;gap:16px}
   .play{width:52px;height:52px;flex:none;border:0;border-radius:50%;background:#e11d48;color:#fff;display:flex;align-items:center;justify-content:center}
@@ -278,6 +282,14 @@
   .ed-line.cur{background:#1f0b12}
   .ed-line.sel{border-color:#4c1424}
   .ed-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+  /* A line not timed yet shows where it's guessed to start, greyed. */
+  .ed-bar .guess{color:#71717a}
+  .ed-line.sel .ed-bar [data-do=now]{border-color:#e11d48;color:#fda4af}
+  #edTap{border-color:#e11d48;color:#fff;background:#be123c}
+  #edTap kbd{color:#fecdd3;border-color:#fda4af}
+  .ed-type{height:38px;padding:0 12px;border-radius:10px;border:1px solid #2e2e38;background:#0b0b10;color:#fafafa;font:600 14px 'Space Grotesk',sans-serif;outline:none}
+  .ed-type:focus{border-color:#e11d48}
+  .ed-type.bad{border-color:#f59e0b}
   .ed-words{display:flex;flex-wrap:wrap;align-items:flex-end;row-gap:8px}
   .ed-w{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
   .ed-w button{border:1px solid transparent;border-radius:6px;background:transparent;padding:0 4px}
@@ -535,7 +547,7 @@
       <div class="steps" id="steps">
         <div class="step"><div class="track-bar"><i></i></div><span>1 · Get the audio</span></div>
         <div class="step"><div class="track-bar"><i></i></div><span>2 · Split</span></div>
-        <div class="step"><div class="track-bar"><i></i></div><span>3 · Chords and save</span></div>
+        <div class="step"><div class="track-bar"><i></i></div><span>3 · Save</span></div>
       </div>
       <button type="button" class="ghost warn hidden" id="stopSplit" style="align-self:flex-start">Stop splitting</button>
       <div class="err" id="err" role="alert"></div>
@@ -617,7 +629,10 @@
         <div class="lyr">
           <div class="lyr-top">
             <small>CHORDS AND LYRICS</small>
-            <button type="button" class="ghost hidden" id="mainEdit" style="height:32px">Edit lyrics</button>
+            <div>
+              <button type="button" class="ghost hidden" id="chartBtn" style="height:32px">Paste chords and lyrics</button>
+              <button type="button" class="ghost hidden" id="mainEdit" style="height:32px">Edit lyrics</button>
+            </div>
           </div>
           <div class="lines lv-list" id="lines"></div>
           <div class="lyr-note" id="lyrNote"></div>
@@ -657,6 +672,16 @@
   </form>
 </dialog>
 
+<dialog id="chart" class="wide" aria-labelledby="chartHead">
+  <form id="chartForm" method="dialog">
+    <h3 id="chartHead">Chords and lyrics</h3>
+    <p class="dlg-note">Paste the song as any chord site shows it, chords on their own line above the words, or as ChordPro, like <code>[G]Amazing [D]grace</code>. A heading like <code>[Verse 1]</code>, <code>Chorus:</code> or <code>{start_of_bridge}</code> starts a section, and a heading on its own sings that section again. Lines you've already timed keep their times.</p>
+    <textarea id="chartText" spellcheck="false" autocomplete="off" aria-label="Chords and lyrics" placeholder="[Verse 1]&#10;      G            D&#10;Amazing grace, how sweet the sound&#10;&#10;[Chorus]&#10;C           G&#10;My chains are gone"></textarea>
+    <p class="err" id="chartErr" role="alert"></p>
+    <div><button type="button" class="ghost" id="chartCancel">Cancel</button><button type="submit" class="ghost red">Use these</button></div>
+  </form>
+</dialog>
+
 <div id="live" class="hidden" role="region" aria-label="Live mode">
   <div class="lv-head">
     <div>
@@ -685,6 +710,7 @@
       <span class="lbl" id="edKeyName">CHORDS</span>
       <div class="ed-grid" id="edFamily"></div>
       <details><summary>Other chords</summary><div class="ed-grid" id="edOther"></div></details>
+      <input type="text" class="ed-type" id="edType" placeholder="Any chord, like Gsus4 or D/F#" aria-label="Type a chord, then Enter" autocomplete="off" spellcheck="false">
       <span class="lbl">SECTIONS</span>
       <div class="ed-secs" id="edSecs"></div>
       <span class="lv-note">Drag onto the lyrics, or select a line and click a section. A section starts with its first line.</span>
@@ -699,8 +725,9 @@
             <select id="edName" aria-label="Chord"></select>
             <button type="button" class="tog" id="edDrop">Delete chord</button>
           </span>
+          <button type="button" class="ghost hidden" id="edTap" title="Play the song and press as each line starts: the selected line takes that moment, then the next one is selected">Line starts now <kbd>Enter</kbd></button>
           <button type="button" class="ghost hidden" id="edUndo">Undo</button>
-          <button type="button" class="ghost hidden" id="edReset">Reset to automatic</button>
+          <button type="button" class="ghost hidden" id="edText">Edit as text</button>
           <button type="button" class="ghost" id="lvFollow" aria-pressed="true" title="Keep the current line in the middle (F)">Follow <kbd>F</kbd></button>
           <button type="button" class="ghost" id="edToggle">Edit lyrics</button>
         </div>
@@ -888,201 +915,14 @@ function findBeats(out, take) {
   return { times: beats, period: +period.toFixed(4), bpm: Math.round(60 / period) };
 }
 
-/* ---------- chords ---------- */
-// Listens to the bass, guitar, piano and other tracks only, so drums and voice can't
-// pull it off. Measures how strong each of the 12 notes is about five times a second,
-// matches that against every major and minor chord (the bass track votes for the
-// root), then picks the most likely run of chords, which mustn't flicker between frames.
-
-function fft(re, im) {
-  const n = re.length;
-  for (let i = 1, j = 0; i < n; i++) {
-    let bit = n >> 1;
-    for (; j & bit; bit >>= 1) j ^= bit;
-    j ^= bit;
-    if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; }
-  }
-  for (let len = 2; len <= n; len <<= 1) {
-    const ang = -2 * Math.PI / len, half = len >> 1;
-    for (let j = 0; j < half; j++) {
-      const wr = Math.cos(ang * j), wi = Math.sin(ang * j);
-      for (let i = j; i < n; i += len) {
-        const b = i + half, xr = re[b] * wr - im[b] * wi, xi = re[b] * wi + im[b] * wr;
-        re[b] = re[i] - xr; im[b] = im[i] - xi; re[i] += xr; im[i] += xi;
-      }
-    }
-  }
-}
-
-// Tuned on a test song with a walking bass and a busy melody: the bass and "other" tracks
-// count for less, because their passing notes were turning one chord into several.
-const W_OTHER = 0.5, W_BASS = 0.25, W_ROOT = 0.15, CHANGE = 4, MIN_LEN = 0.8, VOCAB = 0.06;
-
-function findChords(out, take) {
-  const D = 4, SR = RATE / D, F = 8192, H = 2048, n = Math.floor(take / D);
-  const [, bass, other, , guitar, piano] = out;
-  const harm = new Float32Array(n), low = new Float32Array(n);
-  for (let i = 0; i < n; i++) {
-    let h = 0, b = 0;
-    for (let k = i * D, e = k + D; k < e; k++) {
-      const bb = bass[0][k] + bass[1][k];
-      h += guitar[0][k] + guitar[1][k] + piano[0][k] + piano[1][k] + W_OTHER * (other[0][k] + other[1][k]) + W_BASS * bb;
-      b += bb;
-    }
-    harm[i] = h / (2 * D); low[i] = b / (2 * D);
-  }
-  const frames = n < F ? 0 : 1 + Math.floor((n - F) / H);
-  if (!frames) return { segs: [], key: { root: 0, minor: false } };
-
-  const hann = new Float32Array(F).map((_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / F));
-  const re = new Float32Array(F), im = new Float32Array(F);
-  const spectrum = (sig, at) => {
-    for (let i = 0; i < F; i++) { re[i] = sig[at + i] * hann[i]; im[i] = 0; }
-    fft(re, im);
-    const mag = new Float32Array(F / 2);
-    for (let k = 0; k < F / 2; k++) mag[k] = Math.hypot(re[k], im[k]);
-    return mag;
-  };
-  const harmMags = [], lowMags = [];
-  for (let f = 0; f < frames; f++) { harmMags.push(spectrum(harm, f * H)); lowMags.push(spectrum(low, f * H)); }
-
-  // Songs aren't always tuned to A = 440 Hz: measure how far off the loudest peaks sit.
-  let cs = 0, sn = 0;
-  for (const mag of harmMags) {
-    let top = 0;
-    for (let k = 40; k < 750; k++) top = Math.max(top, mag[k]);
-    for (let k = 40; k < 750; k++) {
-      const a = mag[k - 1], b = mag[k], c = mag[k + 1];
-      if (b < top * 0.2 || b <= a || b < c) continue;
-      const peak = k + 0.5 * (a - c) / (a - 2 * b + c), p = 12 * Math.log2(peak * SR / F / 440);
-      const dev = p - Math.round(p);
-      cs += b * Math.cos(2 * Math.PI * dev); sn += b * Math.sin(2 * Math.PI * dev);
-    }
-  }
-  const tune = Math.atan2(sn, cs) / (2 * Math.PI);
-
-  // Which note each frequency bin belongs to, and how squarely.
-  const note = new Int16Array(F / 2).fill(-1), fit = new Float32Array(F / 2);
-  for (let k = 1; k < F / 2; k++) {
-    const p = 12 * Math.log2(k * SR / F / 440) + 69 - tune, m = Math.round(p), d = Math.abs(p - m);
-    if (d < 0.5) { note[k] = m; fit[k] = Math.cos(Math.PI * d) ** 2; }
-  }
-  const chroma = (mag, lo, hi) => {
-    const loud = new Float32Array(128), c = new Float32Array(12);
-    for (let k = 1; k < F / 2; k++) { const m = note[k]; if (m >= lo && m <= hi) loud[m] = Math.max(loud[m], mag[k] * fit[k]); }
-    for (let m = lo; m <= hi; m++) c[m % 12] += loud[m];
-    return c;
-  };
-  const H12 = harmMags.map(m => chroma(m, 36, 96)), B12 = lowMags.map(m => chroma(m, 24, 59));
-
-  // Even out the frames a little, and note how loud each is.
-  const smooth = rows => rows.map((_, f) => {
-    const c = new Float32Array(12);
-    for (let g = Math.max(0, f - 2); g <= Math.min(rows.length - 1, f + 2); g++) for (let i = 0; i < 12; i++) c[i] += rows[g][i];
-    return c;
-  });
-  const hc = smooth(H12), bc = smooth(B12);
-  const energy = hc.map(c => c.reduce((a, b) => a + b, 0)), bassEnergy = bc.map(c => c.reduce((a, b) => a + b, 0));
-  const loudest = [...energy].sort((a, b) => a - b)[Math.floor(frames * 0.9)] || 1;
-  const bassLoud = [...bassEnergy].sort((a, b) => a - b)[Math.floor(frames * 0.9)] || 1;
-
-  // 24 chords and "no chord", scored for every frame.
-  const S = 25, score = new Float32Array(frames * S), K = 10;
-  for (let f = 0; f < frames; f++) {
-    const c = hc[f], len = Math.hypot(...c) || 1, b = bc[f], bs = bassEnergy[f] > bassLoud * 0.1 ? bassEnergy[f] : 0;
-    for (let r = 0; r < 12; r++) for (let q = 0; q < 2; q++) {
-      const third = (r + (q ? 3 : 4)) % 12, fifth = (r + 7) % 12;
-      let s = (c[r] + c[third] + c[fifth]) / len / Math.sqrt(3);
-      if (bs) s += W_ROOT * b[r] / bs;
-      score[f * S + r * 2 + q] = K * s;
-    }
-    score[f * S + 24] = K * (energy[f] < loudest * 0.06 ? 1.3 : 0.35);
-  }
-
-  // The best path through them, where every change of chord costs a little; only the
-  // chords in `allowed` may be used.
-  const back = new Uint8Array(frames * S);
-  const walk = allowed => {
-    let prev = new Float32Array(S), cur = new Float32Array(S);
-    for (let s = 0; s < S; s++) prev[s] = allowed.has(s) ? score[s] : -Infinity;
-    for (let f = 1; f < frames; f++) {
-      let best = 24;
-      for (const s of allowed) if (prev[s] > prev[best]) best = s;
-      for (let s = 0; s < S; s++) {
-        if (!allowed.has(s)) { cur[s] = -Infinity; continue; }
-        const stay = prev[s], move = prev[best] - CHANGE;
-        back[f * S + s] = stay >= move ? s : best;
-        cur[s] = Math.max(stay, move) + score[f * S + s];
-      }
-      [prev, cur] = [cur, prev];
-    }
-    const path = new Uint8Array(frames);
-    path[frames - 1] = prev.indexOf(Math.max(...prev));
-    for (let f = frames - 1; f > 0; f--) path[f - 1] = back[f * S + path[f]];
-    return path;
-  };
-  // Songs mostly loop a handful of chords. A first pass finds them; the second keeps to
-  // those, so a passing bass note or melody can't add one-off chords that aren't there.
-  const first = walk(new Set(Array.from({ length: S }, (_, s) => s)));
-  const time = new Float32Array(24);
-  first.forEach(s => { if (s < 24) time[s]++; });
-  const sung = time.reduce((a, b) => a + b, 0) || 1, allowed = new Set([24]);
-  let covered = 0;
-  for (const s of [...time.keys()].sort((a, b) => time[b] - time[a])) {
-    if (time[s] / sung < VOCAB || covered >= 0.95 || allowed.size > 8) break;
-    allowed.add(s); covered += time[s] / sung;
-  }
-  const path = walk(allowed);
-
-  // Into timed chords, dropping any too short to play.
-  const at = f => f === 0 ? 0 : (f * H + F / 2 - H / 2) / SR;
-  let segs = [];
-  for (let f = 0; f < frames; f++) {
-    if (f && path[f] === path[f - 1]) continue;
-    segs.push({ start: at(f), s: path[f] });
-  }
-  segs.forEach((g, i) => g.end = segs[i + 1]?.start ?? take / RATE);
-  for (let i = 0; i < segs.length; i++) {
-    if (segs.length > 1 && segs[i].end - segs[i].start < MIN_LEN) {
-      if (i > 0) segs[i - 1].end = segs[i].end; else segs[1].start = segs[0].start;
-      segs.splice(i--, 1);
-    }
-  }
-  segs = segs.reduce((list, g) => {
-    const last = list[list.length - 1];
-    if (last && last.s === g.s) last.end = g.end; else list.push(g);
-    return list;
-  }, []).map(g => ({ start: g.start, end: g.end, root: g.s === 24 ? -1 : g.s >> 1, minor: (g.s & 1) === 1 }));
-
-  // The key, from how much each note sounds over the whole song (Krumhansl-Kessler profiles).
-  const MAJ = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88];
-  const MIN = [6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
-  const all = new Float32Array(12);
-  hc.forEach(c => { const t = c.reduce((a, b) => a + b, 0) || 1; for (let i = 0; i < 12; i++) all[i] += c[i] / t; });
-  const corr = (x, y) => {
-    const mx = x.reduce((a, b) => a + b) / 12, my = y.reduce((a, b) => a + b) / 12;
-    let n = 0, dx = 0, dy = 0;
-    for (let i = 0; i < 12; i++) { n += (x[i] - mx) * (y[i] - my); dx += (x[i] - mx) ** 2; dy += (y[i] - my) ** 2; }
-    return n / Math.sqrt(dx * dy || 1);
-  };
-  let key = { root: 0, minor: false, r: -2 };
-  for (let r = 0; r < 12; r++) for (const minor of [false, true]) {
-    const base = minor ? MIN : MAJ, prof = base.map((_, i) => base[(i - r + 12) % 12]);
-    const v = corr(all, prof);
-    if (v > key.r) key = { root: r, minor, r: v };
-  }
-  return { segs, key };
-}
-
-// What the page asks for: the two channels of a song in, its tracks and chords out.
+// What the page asks for: the two channels of a song in, its tracks and beat out.
 async function run({ left, right, engine }) {
   const take = left.length;
   const { out, total } = await split({ left, right }, engine);
   left = right = null;
 
-  job(0.9, 'Finding the chords…');
-  step(2, 0.15, 'Finding the chords');
-  const chords = findChords(out, take);
+  job(0.9, 'Finding the beat…');
+  step(2, 0.15, 'Finding the beat');
   const beats = findBeats(out, take);
   const bars = Object.fromEntries(TRACKS.map(t => {
     const [l, r] = out[t.at], per = Math.floor(take / BARS), list = [];
@@ -1102,7 +942,7 @@ async function run({ left, right, engine }) {
     tracks.push({ name: t.name, ...(await pack(out[t.at][0], out[t.at][1])) });
     out[t.at] = null;
   }
-  return { chords, beats, bars, tracks, total };
+  return { beats, bars, tracks, total };
 }
 onmessage = async e => {
   try {
@@ -1192,7 +1032,7 @@ noteModel();
 $('forget').onclick = async () => { await caches.delete(CACHE); if (!job) dropWorker(); noteModel(); };
 
 /* ---------- the library, kept in this browser ---------- */
-// "songs" holds each song's details (chords, beats, lyrics…), "audio" its six tracks as Opus.
+// "songs" holds each song's details (its chart, beat, waveforms…), "audio" its six tracks as Opus.
 const db = await new Promise((ok, no) => {
   const req = indexedDB.open('stem-splitter', 1);
   req.onupgradeneeded = () => { req.result.createObjectStore('songs', { keyPath: 'id' }); req.result.createObjectStore('audio', { keyPath: 'id' }); };
@@ -1787,23 +1627,20 @@ async function workOn(j) {
   // Six stereo tracks of a whole song live in memory at once: about 125 MB a minute.
   if (take > MAX_MINUTES * 60 * RATE) throw new Error(`Songs longer than ${MAX_MINUTES} minutes are too big to split in the browser.`);
   updateJobRow();
-  // Looks the lyrics up while the song splits, so they're usually ready first.
-  const query = guess(j.title, j.artist);
-  const lyricsAsk = lookUpLyrics(query, audio.seconds);
 
   const made = inWorker(j, audio);
   audio.left = audio.right = null;
-  const { chords, beats, bars, tracks, total } = await made;
+  const { beats, bars, tracks, total } = await made;
   const seconds = take / RATE;
   step(1, 1, `Split in ${total.toFixed(1)} s <small>(${(seconds / total).toFixed(1)}× real time)</small>`);
   const where = j.engine === 'webgpu' ? 'the graphics card' : `the processor (${threads} core${threads === 1 ? '' : 's'})`;
-  console.log('[stem-splitter]', JSON.stringify({ kind: j.engine, threads, seconds, total, bpm: beats.bpm, key: name(chords.key.root, chords.key.minor, 0, chords.key), chords: chords.segs.map(s => `${s.start.toFixed(1)} ${s.root < 0 ? '–' : name(s.root, s.minor, 0, chords.key)}`) }));
+  console.log('[stem-splitter]', JSON.stringify({ kind: j.engine, threads, seconds, total, bpm: beats.bpm }));
 
+  // No chart yet: its chords and lyrics are pasted in once it's open.
   const meta = {
     id: j.id, title: j.title, artist: j.artist, seconds, from: j.url || null, added: Date.now(),
-    chords, beats, bars, where, splitIn: total, delay: 0,
+    beats, bars, where, splitIn: total, delay: 0,
     bytes: tracks.reduce((a, t) => a + t.bytes.length, 0),
-    lyrics: await lyricsAsk,
   };
   // The last chance to stop: from here on the song is being saved.
   j.ctl.signal.throwIfAborted();
@@ -1811,7 +1648,7 @@ async function workOn(j) {
   await store('audio', 'readwrite', s => s.put({ id: meta.id, tracks }));
   await saveMeta(meta);
   library.unshift(meta);
-  step(2, 1, `${chords.segs.some(g => g.root >= 0) ? 'Chords found' : 'No chords found'}, saved <small>(${mb(meta.bytes)})</small>`);
+  step(2, 1, `Saved <small>(${mb(meta.bytes)})</small>`);
   // Opens it straight away unless another song is already open.
   if (!current && !opening) openSong(meta.id);
   // Sent from a phone: it goes to the server, then the phone hears it's ready.
@@ -1982,16 +1819,22 @@ const SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const FLAT = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
 
 /* ---------- transposing ---------- */
-let shiftBy = 0, found = { segs: [], key: { root: 0, minor: false } };
+let shiftBy = 0;
+// The song's key, from its chart; C major until it has one.
+const NO_KEY = { root: 0, minor: false };
+const songKey = () => current?.sheet?.key || NO_KEY;
 // Keys written with flats; every other key uses sharps.
 const flats = (root, minor) => (minor ? [2, 7, 0, 5, 10, 3] : [5, 10, 3, 8, 1]).includes(root);
-const name = (root, minor, by, key = found.key) => {
+const name = (root, minor, by, key = songKey()) => {
   const r = (root + by + 120) % 12, k = (key.root + by + 120) % 12;
   return (flats(k, key.minor) ? FLAT : SHARP)[r] + (minor ? 'm' : '');
 };
-// Several chords placed on one word ({ many }) read as "C - G".
-const label = g => g.many ? g.many.map(label).join(' - ') : g.root < 0 ? '–' : name(g.root, g.minor, shiftBy) + (g.dim ? 'dim' : '');
-const keyName = () => `${name(found.key.root, false, shiftBy)} ${found.key.minor ? 'minor' : 'major'}`;
+// A chord is its root (0 = C), minor or dim, anything after that as written (ext: "7", "sus4",
+// "add9"…) and a bass note of its own (D/F#). Several placed on one word ({ many }) read "C - G".
+const chordName = (g, by) => g.many ? g.many.map(c => chordName(c, by)).join(' - ') : g.root < 0 ? '–'
+  : name(g.root, g.minor, by) + (g.dim ? 'dim' : '') + (g.ext || '') + (g.bass != null ? '/' + name(g.bass, false, by) : '');
+const label = g => chordName(g, shiftBy);
+const keyName = () => current?.sheet ? `${name(songKey().root, false, shiftBy)} ${songKey().minor ? 'minor' : 'major'}` : '–';
 
 let pitchLoading = null;
 function pitchNode() {
@@ -2057,7 +1900,8 @@ async function openSong(id) {
 }
 
 function mixer(meta, buffers) {
-  stop(); offset = 0; current = meta; found = meta.chords;
+  stop(); offset = 0; current = meta;
+  if (meta.sheet) meta.sheet.key ??= keyOf(meta.sheet);
   length = meta.seconds;
   describe(meta);
   $('length').textContent = fmt(length);
@@ -2071,7 +1915,7 @@ function mixer(meta, buffers) {
   levels();
   armDelete(false);
   $('result').classList.remove('hidden');
-  renderLyrics();
+  renderChart();
   transpose(0);
   if (liveOn) liveBuild();
 }
@@ -2395,12 +2239,14 @@ function show() {
   if (liveOn) return liveShow(t);
   $('time').textContent = fmt(t);
   if (document.activeElement !== $('seek')) $('seek').value = length ? t / length * 1000 : 0;
-  const i = found.segs.findIndex(g => t >= g.start && t < g.end), g = found.segs[i];
+  // Now and next, from the chart's chords as timed.
+  const segs = (sheetView ??= buildSheet()).segs;
+  const i = segs.findIndex(g => t >= g.start && t < g.end), g = segs[i];
   if (i !== shown) {
     $('chordNow').textContent = g ? label(g) : '–';
     shown = i;
   }
-  const next = found.segs.slice(i + 1).find(n => n.root >= 0);
+  const next = i < 0 ? segs.find(n => n.start > t) : segs[i + 1];
   $('chordNext').textContent = next ? label(next) : '–';
   $('nextIn').textContent = next ? `in ${(next.start - t).toFixed(1)} s` : '';
   $('nowFill').style.width = g ? Math.min(100, (t - g.start) / (g.end - g.start) * 100) + '%' : '0';
@@ -2418,95 +2264,363 @@ function show() {
   showLyrics(t);
 }
 
-/* ---------- lyrics ---------- */
-// From LRCLIB (lrclib.net), a free, open lyrics library whose lyrics are mostly timed line
-// by line. Only the song's name, artist and length are sent.
-const LRCLIB = 'https://lrclib.net/api/search';
+/* ---------- the chart: chords and lyrics ---------- */
+// A song's chords and lyrics are pasted in as text and kept as its sheet: the lyric lines, each
+// chord on the letter it's played over, and the sections. A pasted line isn't timed yet (guess):
+// it's spread out over the song until it's timed in the editor, by tapping along as it starts.
 // The sheet on show outside live mode, and what was last drawn of it.
 let sheetView = null, sheetKey = '';
 const delay = () => current?.delay || 0;
+// Where the song ends, in the sheet's own time.
+const songEnd = () => Math.max(1, length - delay());
+const normText = t => t.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim();
 
-// Video titles carry extras like "(Official Video)" or "Artist - Song"; this pulls out the song.
-function guess(title, artist) {
-  let track = title
-    .replace(/\s*[([][^)\]]*\b(official|video|audio|lyrics?|visuali[sz]er|hd|4k|remaster(ed)?|mv|m\/v)\b[^)\]]*[)\]]/gi, '')
-    .replace(/\s+\|.*$/, '')
-    .replace(/\b(official (music )?video|lyrics? video)\b/gi, '').trim();
-  let who = (artist || '').replace(/\s*-\s*topic$/i, '').replace(/vevo$/i, '').trim();
-  const dash = track.match(/^(.+?)\s+[-–—]\s+(.+)$/);
-  if (dash) [, who, track] = dash;
-  track = track.replace(/\s+(ft\.?|feat\.?|featuring)\s.*$/i, '').trim();
-  return `${track} ${who}`.trim();
+const NOTES = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+const noteOf = s => (NOTES[s[0]] + (s[1] === '#' ? 1 : s[1] === 'b' ? 11 : 0)) % 12;
+const CHORD = /^([A-G][#b]?)((?:maj|min|dim|aug|sus|add|m|M|\+|-|°|ø)?\d*(?:(?:sus|add|maj|min|dim|aug|no|b|#|\+|-)?\d+)*)(?:\/([A-G][#b]?))?$/;
+// "G7", "F#m", "Bbmaj7", "D/F#", "C(add9)" or "(Bb)" as a chord; anything else is null. A mark
+// after it, like C* or C' for a variation, is left off.
+function readChord(text) {
+  const m = text.replace(/[()]/g, '').replace(/[*'’]+$/, '').match(CHORD);
+  if (!m) return null;
+  let q = m[2];
+  const c = { root: noteOf(m[1]), minor: false };
+  if (/^(m(?!aj)|min|-)/.test(q)) { c.minor = true; q = q.replace(/^(min|m|-)/, ''); }
+  else if (/^(dim|°)/.test(q)) { c.dim = true; q = q.replace(/^(dim|°)/, ''); }
+  if (q) c.ext = q;
+  if (m[3]) c.bass = noteOf(m[3]);
+  return c;
 }
-
-function parseLrc(text) {
-  const out = [];
-  for (const row of text.split(/\r?\n/)) {
-    const words = row.replace(/\[[^\]]*\]/g, '').trim();
-    for (const m of row.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)) out.push({ time: +m[1] * 60 + +m[2], text: words });
+// Bar lines, repeats (x2) and N.C. can sit among the chords of a chord row.
+const FILLER = /^(\|+|\/+|-+|–|—|\.+|%|\*+|x\d+|\d+x|n\.?c\.?)$/i;
+const chordRow = row => {
+  const words = row.trim().split(/\s+/);
+  return words.some(t => readChord(t)) && words.every(t => !t || readChord(t) || FILLER.test(t.replace(/[()]/g, '')));
+};
+// The chords of a chord row, each with the column it starts at.
+const rowChords = row => [...row.matchAll(/\S+/g)].map(m => ({ col: m.index + m[0].search(/[^(]|$/), chord: readChord(m[0]) })).filter(x => x.chord);
+// A ChordPro line, "[G]Amazing [D]grace": its words, and each chord at the column it's in.
+function inlineRow(row) {
+  let text = '';
+  const chords = [];
+  for (const m of row.matchAll(/\[([^\]]*)\]|[^[]+/g)) {
+    if (m[1] === undefined) { text += m[0]; continue; }
+    for (const part of m[1].split(/\s+-\s+|\s+/)) { const chord = readChord(part); if (chord) chords.push({ col: text.length, chord }); }
   }
-  return out.sort((a, b) => a.time - b.time);
+  return { text, chords };
+}
+// Section headings, as chord sites and ChordPro write them.
+const HEADS = {
+  verse: 'Verse', v: 'Verse', chorus: 'Chorus', refrain: 'Chorus', c: 'Chorus',
+  prechorus: 'Pre-chorus', pre: 'Pre-chorus', prec: 'Pre-chorus', bridge: 'Bridge', b: 'Bridge',
+  intro: 'Intro', outro: 'Outro', ending: 'Outro', end: 'Outro', coda: 'Outro', tag: 'Outro',
+  solo: 'Solo', instrumental: 'Solo', inst: 'Solo', interlude: 'Solo', break: 'Solo', turnaround: 'Solo',
+};
+const headWord = w => HEADS[w.toLowerCase().replace(/[^a-z]/g, '')] || null;
+// "[Verse 1]", "Chorus:", "(Bridge)", "Verse 2" or "Chorus x2" on a line by itself.
+function headingOf(row) {
+  const m = row.match(/^\s*[[({]?\s*([A-Za-z][A-Za-z -]*?)\s*\d*\s*(?:\(?(?:x\s*\d+|\d+\s*x)\)?)?\s*[\])}]?\s*:?\s*$/);
+  return m && m[1].length > 1 ? headWord(m[1]) : null;
+}
+// Tabs to the columns they reach, so chords stay over their words.
+const untab = row => row.replace(/\u00a0/g, ' ').replace(/[^\t]*\t/g, m => m.slice(0, -1).padEnd((Math.floor((m.length - 1) / 8) + 1) * 8));
+
+// Words with chords at columns, as a sheet line: each chord on the letter it's over. One over a
+// space belongs to the word after it, and one past the words follows the lyrics.
+function toLine({ text, chords }) {
+  const lead = text.length - text.trimStart().length;
+  text = text.trim();
+  const starts = wordStarts(text), words = text.match(/\S+\s*/g) || [];
+  return { s: 0, guess: true, text, chords: chords.map(({ col, chord }) => {
+    col -= lead;
+    let w = Math.max(0, starts.findLastIndex(p => p <= col)), c = 0;
+    if (w < words.length) {
+      c = Math.max(0, col - starts[w]);
+      if (c >= words[w].trimEnd().length) { w++; c = 0; }
+    }
+    return { w, ...(c ? { c } : {}), ...chord };
+  }) };
 }
 
-// Returns what to keep with the song: the best match, or why there isn't one.
-async function lookUpLyrics(query, seconds) {
-  let list;
-  try {
-    const res = await fetch(`${LRCLIB}?q=${encodeURIComponent(query)}`);
-    if (!res.ok) throw new Error(res.status);
-    list = await res.json();
-  } catch { return { query, found: null, reason: 'offline' }; }
-  // The closest in length wins; timed lyrics only count if the version is within 45 s of this one.
-  const off = x => Math.abs(x.duration - seconds);
-  const usable = list.filter(x => !x.instrumental && (x.syncedLyrics || x.plainLyrics)).sort((a, b) => off(a) - off(b));
-  const timed = usable.find(x => x.syncedLyrics && off(x) <= 45), pick = timed || usable[0];
-  if (!pick) return { query, found: null, reason: list.some(x => x.instrumental) ? 'instrumental' : 'none' };
-  return { query, found: {
-    track: pick.trackName, artist: pick.artistName, duration: pick.duration,
-    synced: timed ? timed.syncedLyrics : null,
-    plain: pick.plainLyrics || (pick.syncedLyrics ? parseLrc(pick.syncedLyrics).map(l => l.text).join('\n') : ''),
-  } };
+// Reads a pasted chart: chords on their own row above the words, or ChordPro. Rows go under the
+// heading before them, and a heading on its own sings that section again. With no headings at
+// all, each block a blank line apart is a section: a chorus if its words come back, else a verse.
+function readChart(text) {
+  const rows = text.replace(/^\uFEFF/, '').split(/\r\n|\r|\n/).map(r => untab(r).trimEnd());
+  const blocks = [];
+  let cur = null, inside = false, key = null;
+  const open = name => blocks.push(cur = { name, rows: [] });
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    const dir = row.match(/^\s*\{\s*([A-Za-z_-]+)\s*(?::\s*(.*?))?\s*\}\s*$/);
+    if (dir) {
+      const what = dir[1].toLowerCase(), arg = (dir[2] || '').trim(), env = what.match(/^(?:start_of_|so)(.+)$/);
+      if (what === 'key') key = readChord(arg);
+      else if (env && headWord(env[1])) { open(headWord(env[1])); inside = true; }
+      else if (/^(?:end_of_|eo)/.test(what)) { inside = false; cur = null; }
+      else if (/^(?:comment|c|ci|comment_italic|cb|comment_box)$/.test(what) && headingOf(arg)) { open(headingOf(arg)); inside = false; }
+      continue;
+    }
+    // A blank line ends a block, but not a heading still waiting for its rows.
+    if (!row.trim()) { if (!inside && cur?.rows.length) cur = null; continue; }
+    const head = !inside && headingOf(row);
+    if (head) { open(head); continue; }
+    cur ?? open(null);
+    if (!row.includes('[') && chordRow(row)) {
+      const next = rows[i + 1] ?? '';
+      if (next.trim() && !next.includes('[') && !chordRow(next) && !headingOf(next) && !/^\s*\{/.test(next)) { cur.rows.push({ text: next, chords: rowChords(row) }); i++; }
+      else cur.rows.push({ text: '', chords: rowChords(row) });
+      continue;
+    }
+    const r = inlineRow(row);
+    if (r.text.trim() || r.chords.length) cur.rows.push(r.text.trim() ? r : { text: '', chords: r.chords });
+  }
+
+  const named = blocks.some(b => b.name);
+  const sung = b => b.rows.filter(r => r.text.trim()).map(r => normText(r.text));
+  const comesBack = k => {
+    const mine = sung(blocks[k]);
+    return blocks.some((o, m) => m !== k && sung(o).filter(t => mine.includes(t)).length >= Math.max(2, Math.ceil(mine.length / 2)));
+  };
+  const lines = [], sections = [];
+  blocks.forEach((b, k) => {
+    if (b.name && !b.rows.length) b.rows = blocks.slice(0, k).findLast(o => o.name === b.name && o.rows.length)?.rows ?? [];
+    if (!b.rows.length) return;
+    const words = sung(b).length > 0;
+    let name = b.name;
+    if (!name && !words && !lines.length && !sections.length) name = 'Intro';
+    else if (!name && !named) name = !words ? 'Solo' : comesBack(k) ? 'Chorus' : 'Verse';
+    // A section without words keeps its chords itself, a row of them per row pasted.
+    if (name && !words) return sections.push({ name, at: lines.length, chords: b.rows.flatMap((r, w) => r.chords.map(x => ({ w, ...x.chord }))) });
+    if (name) sections.push({ name, at: lines.length });
+    for (const r of b.rows) lines.push(toLine(r));
+  });
+  return { lines, sections, key: key && { root: key.root, minor: key.minor } };
 }
 
-function renderLyrics() {
-  const info = current?.lyrics, f = info?.found;
-  $('lyrNote').textContent = !f ? (!info ? 'Looking for lyrics…'
-      : info.reason === 'offline' ? "Couldn't reach the lyrics library when this song was split."
-      : info.reason === 'instrumental' ? 'This one is listed as an instrumental.'
-      : 'No lyrics found for this song.')
-    : !f.synced ? `${f.track} by ${f.artist}, from LRCLIB. These lyrics aren't timed to this version, so they won't follow the song.`
-    : Math.abs(f.duration - current.seconds) > 3 && !current.sheet ? `Timed for a ${fmt(f.duration)} version. If the lines run early or late, fix them with Edit lyrics in live mode.` : '';
-  sheetView = null; sheetKey = '';
-  $('mainEdit').classList.add('hidden');
+// Lines already timed keep their times when the chart is pasted again: matched in order by their words.
+function keepTimes(lines, old) {
+  if (!old?.lines?.length) return;
+  const a = lines.map(l => normText(l.text)), b = old.lines.map(l => normText(l.text)), n = a.length, m = b.length;
+  const T = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) T[i][j] = a[i] === b[j] ? T[i + 1][j + 1] + 1 : Math.max(T[i + 1][j], T[i][j + 1]);
+  for (let i = 0, j = 0; i < n && j < m;) {
+    if (a[i] === b[j]) { if (!old.lines[j].guess) { lines[i].s = old.lines[j].s; delete lines[i].guess; } i++; j++; }
+    else if (T[i + 1][j] >= T[i][j + 1]) i++; else j++;
+  }
+}
+// Lines not timed yet are spread out between the ones that are: evenly between two timed lines,
+// a usual line's length apart before the first and after the last, over the whole song if none are.
+function spread(sheet) {
+  const L = sheet.lines, end = songEnd(), fixed = [];
+  L.forEach((l, k) => { if (!l.guess) fixed.push(k); });
+  if (fixed.length === L.length) return;
+  const round = v => Math.round(v * 100) / 100;
+  if (!fixed.length) { L.forEach((l, k) => l.s = round(end * (k + 1) / (L.length + 1))); return; }
+  const gaps = fixed.slice(1).map((k, i) => (L[k].s - L[fixed[i]].s) / (k - fixed[i])).sort((a, b) => a - b);
+  const gap = Math.max(1, gaps[gaps.length >> 1] ?? 4), first = fixed[0], last = fixed.at(-1);
+  for (let k = 0; k < first; k++) L[k].s = round(Math.max(L[first].s * (k + 1) / (first + 1), L[first].s - gap * (first - k)));
+  for (let i = 1; i < fixed.length; i++) {
+    const a = fixed[i - 1], b = fixed[i];
+    for (let k = a + 1; k < b; k++) L[k].s = round(L[a].s + (L[b].s - L[a].s) * (k - a) / (b - a));
+  }
+  const step = Math.min(gap, Math.max(0, end - 1 - L[last].s) / (L.length - 1 - last || 1));
+  for (let k = last + 1; k < L.length; k++) L[k].s = round(L[last].s + step * (k - last));
+}
+// A pasted section starts with its first line. One without words goes between the lines around it,
+// or from the very start before the first.
+function cutTimes(sheet) {
+  const L = sheet.lines, end = songEnd(), waiting = new Map();
+  for (const x of sheet.sections) {
+    if (x.at === undefined) continue;
+    if (x.chords) waiting.set(x.at, [...(waiting.get(x.at) || []), x]);
+    else x.s = L[x.at]?.s ?? end - 1;
+    delete x.at;
+  }
+  for (const [at, list] of waiting) {
+    const lo = at ? L[at - 1].s : 0, hi = L[at]?.s ?? end;
+    list.forEach((x, k) => x.s = Math.round((lo + (hi - lo) * (at ? k + 1 : k) / (list.length + (at ? 1 : 0))) * 100) / 100);
+  }
+}
+// Where each section sits among the lines (on one, or a share of the way between two), so it
+// moves with them when they're timed.
+function pinCuts(sheet) {
+  const L = sheet.lines, end = songEnd();
+  return new Map(sheet.sections.map(x => {
+    const k = L.findIndex(l => l.s >= x.s - 0.05);
+    if (k >= 0 && Math.abs(L[k].s - x.s) < 0.05) return [x, { s: x.s, on: k }];
+    const after = k < 0 ? L.length : k, lo = after ? L[after - 1].s : 0, hi = k < 0 ? end : L[k].s;
+    return [x, { s: x.s, after, f: hi > lo ? (x.s - lo) / (hi - lo) : 0 }];
+  }));
+}
+function unpin(sheet, pins) {
+  const L = sheet.lines, end = songEnd();
+  for (const x of sheet.sections) {
+    const p = pins.get(x);
+    // One just moved by hand stays where it was put.
+    if (!p || p.s !== x.s) continue;
+    if (p.on !== undefined) { if (L[p.on]) x.s = L[p.on].s; continue; }
+    const lo = p.after ? L[p.after - 1].s : 0, hi = p.after < L.length ? L[p.after].s : end;
+    x.s = Math.round((lo + (hi - lo) * Math.min(1, Math.max(0, p.f))) * 100) / 100;
+  }
+}
+// A guess at the key: the chord the song starts on, which it usually ends on too.
+function keyOf(sheet) {
+  const firsts = [
+    ...sheet.lines.map(l => [l.s, [...l.chords].sort((a, b) => a.w - b.w || (a.c || 0) - (b.c || 0))[0]]),
+    ...(sheet.sections || []).map(x => [x.s, x.chords?.[0]]),
+  ].filter(([, c]) => c && c.root >= 0).sort((a, b) => a[0] - b[0]);
+  const c = firsts[0]?.[1];
+  return c ? { root: c.root, minor: !!c.minor } : { ...NO_KEY };
+}
+// A pasted chart as the song's sheet, or null when there's nothing in it.
+function sheetFrom(text, old) {
+  const { lines, sections, key } = readChart(text);
+  if (!lines.length && !sections.length) return null;
+  keepTimes(lines, old);
+  const sheet = { key: null, lines, sections };
+  spread(sheet);
+  cutTimes(sheet);
+  sheet.key = key || keyOf(sheet);
+  sectionsOf(sheet);
+  return sheet;
+}
+// The sheet back as text, chords over their words, to edit it as text. Chords before a line with
+// none of its own are written in brackets, so they aren't read as that line's.
+function chartText(sheet) {
+  const out = [], cuts = sectionsOf(sheet), names = sectionNames(cuts), L = sheet.lines;
+  const place = list => list.reduce((row, [col, g]) => row.padEnd(Math.max(col, row.length ? row.length + 1 : 0)) + chordName(g, 0), '');
+  const order = list => [...list].sort((a, b) => a.w - b.w || (a.c || 0) - (b.c || 0));
+  const head = k => {
+    if (out.length) out.push('');
+    out.push(`[${names[k]}]`);
+    const x = cuts[k];
+    if (!x.chords?.length) return;
+    for (const w of [...new Set(x.chords.map(c => c.w))].sort((a, b) => a - b)) out.push(x.chords.filter(c => c.w === w).map(c => chordName(c, 0)).join('  '));
+    out.push('');
+  };
+  let k = 0;
+  L.forEach((l, n) => {
+    while (k < cuts.length && cuts[k].s <= l.s + 0.05) head(k++);
+    const starts = wordStarts(l.text), words = l.text.match(/\S+\s*/g) || [];
+    const at = c => c.w < words.length ? starts[c.w] + Math.min(c.c || 0, words[c.w].trimEnd().length - 1) : l.text.length ? l.text.length + 1 : 0;
+    const chords = order(l.chords);
+    const next = L[n + 1], nextBare = next && next.text && !next.chords.length && !(k < cuts.length && cuts[k].s <= next.s + 0.05);
+    if (!l.text) { if (chords.length) out.push(nextBare ? chords.map(c => `[${chordName(c, 0)}]`).join(' ') : place(chords.map(c => [0, c]))); return; }
+    if (chords.length) out.push(place(chords.map(c => [at(c), c])));
+    out.push(l.text);
+  });
+  while (k < cuts.length) head(k++);
+  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
+}
+
+function openChart() {
+  if (!current) return;
+  $('chartText').value = current.sheet ? chartText(current.sheet) : '';
+  $('chartErr').textContent = '';
+  $('chart').showModal();
+  $('chartText').focus();
+}
+$('chartBtn').onclick = openChart;
+$('chartCancel').onclick = () => $('chart').close();
+$('chartForm').onsubmit = e => {
+  const sheet = current && sheetFrom($('chartText').value, current.sheet);
+  if (!sheet) { e.preventDefault(); $('chartErr').textContent = 'There are no lyrics or chords in that. Paste the song with its chords above the words.'; return; }
+  // In the editor it's one more change, so Undo brings the old one back. What was selected
+  // belonged to the old lines.
+  if (editing) {
+    sel = spot = null;
+    const first = sheet.lines.findIndex(l => l.guess);
+    selLine = first >= 0 ? first : null;
+    change(() => current.sheet = sheet);
+  }
+  else { current.sheet = sheet; saveMeta(current); if (liveOn) liveBuild(); }
+  renderChart();
+};
+
+// The sheet as the song plays, built from the chart: line times include the song's delay.
+function buildSheet() {
+  const sheet = current?.sheet, d = delay();
+  if (!sheet) return { lines: [], sections: [], segs: [], timed: false };
+  const lines = [];
+  sheet.lines.forEach((x, n) => {
+    const s = x.s + d, after = sheet.lines[n + 1];
+    // Lines timed past the end of this recording are left out.
+    if (s >= length - 0.5) return;
+    lines.push({ n, s, e: Math.min(length, after ? after.s + d : length, s + 12), text: x.text, guess: !!x.guess });
+  });
+  const names = sectionNames(sectionsOf(sheet)), sections = [];
+  sheet.sections.forEach((x, k) => {
+    const s = Math.max(0, x.s + d);
+    if (s < length - 0.5) sections.push({ name: names[k], s, k, chords: [...(x.chords || [])].sort((a, b) => a.w - b.w) });
+  });
+  // The seconds before the first section are its intro: the Intro itself starts at 0:00, and a
+  // lead-in with no words before a later section is called Intro. With no sections, it's unnamed.
+  if (!sections.length) sections.push({ name: '', s: 0 });
+  else if (sections[0].s > 0.5) {
+    if (sections[0].name === 'Intro') sections[0].s = 0;
+    else sections.unshift({ name: lines.some(l => l.s < sections[0].s - 0.05) ? '' : 'Intro', s: 0 });
+  }
+  sections.forEach((x, k) => x.e = sections[k + 1]?.s ?? length);
+  lines.forEach(l => {
+    l.sec = Math.max(0, sections.findLastIndex(x => x.s <= l.s + 0.05));
+    l.segs = placedLine(l, sheet.lines[l.n].chords);
+  });
+  // It follows the song once a line has been timed (or, without words, at once).
+  const timed = !sheet.lines.length || sheet.lines.some(l => !l.guess);
+  return { lines, sections, timed, segs: timed ? chordTimes(lines, sections) : [] };
+}
+// Every chord of the sheet in time order, each ringing until the next: for Now and Next.
+function chordTimes(lines, sections) {
+  const out = [];
+  for (const l of lines) for (const s of l.segs) {
+    const many = s.g ? s.g.many || [s.g] : [];
+    many.forEach((c, i) => out.push({ ...c, start: s.at + (s.to - s.at) * i / many.length }));
+  }
+  for (const x of sections) x.chords?.forEach((c, i) => out.push({ ...c, start: x.s + (x.e - x.s) * i / x.chords.length }));
+  out.sort((a, b) => a.start - b.start).forEach((c, i) => c.end = Math.max(c.start, out[i + 1]?.start ?? length));
+  return out.filter(c => c.root >= 0);
+}
+
+// What to say under the sheet: whether it has one, and how far its timing has got.
+function chartNote() {
+  const sheet = current?.sheet;
+  if (!sheet) return 'No chords and lyrics yet. Paste them in from any chord site, then time them to the song in Edit lyrics.';
+  const left = sheet.lines.filter(l => l.guess).length, all = sheet.lines.length;
+  if (!left) return '';
+  return left === all ? 'Not timed yet, so the lyrics stay put. Time them in Edit lyrics, on a computer or tablet: play the song and press Enter as each line starts.'
+    : `${all - left} of ${all} lines timed. The rest are spread out between them until you time them too.`;
+}
+function renderChart() {
+  sheetView = null; sheetKey = ''; shown = -2;
+  $('key').textContent = keyName();
+  $('chartBtn').classList.toggle('hidden', !current || !!current.sheet);
+  $('mainEdit').classList.toggle('hidden', !current?.sheet);
+  $('lyrNote').textContent = current ? chartNote() : '';
   $('lines').innerHTML = ''; $('lines').scrollTop = 0;
-  if (current && length) showLyrics(now());
+  if (current && length) show();
 }
 
 // The same chords over words as live mode, edits included.
 function showLyrics(t) {
-  if (!current) return;
+  if (!current?.sheet) return;
   sheetView ??= buildSheet();
-  $('mainEdit').classList.toggle('hidden', !sheetView.timed);
+  // Nothing follows the song until its lines are timed.
+  if (!sheetView.timed) t = -1;
   const L = sheetView.lines, box = $('lines');
   let li = -1;
   while (li + 1 < L.length && L[li + 1].s <= t) li++;
-  const i = found.segs.findIndex(g => t >= g.start && t < g.end);
   const sec = sheetView.sections.findIndex(x => t >= x.s && t < x.e);
   const on = li >= 0 ? L[li].segs.findIndex(x => t >= x.at && t < x.to) : -1;
-  const key = `${li}|${on}|${subOn(L[li], on, t)}|${shiftBy}|${L.length ? '' : i}|${sec}|${aloneAt(t, sheetView.sections[sec])}`;
+  const key = `${li}|${on}|${subOn(L[li], on, t)}|${shiftBy}|${sec}|${aloneAt(t, sheetView.sections[sec])}`;
   if (key === sheetKey) return;
   sheetKey = key;
   const top = box.scrollTop;
-  if (L.length) box.innerHTML = sheetHtml(sheetView, li, t);
-  else {
-    // Nothing timed to hang them on: every chord in order, with any plain words underneath.
-    const words = current.lyrics?.found?.plain;
-    box.innerHTML = `<div class="sheet-chords">${found.segs.map((g, k) => g.root < 0 ? '' : `<button type="button" class="${k === i ? 'cur' : ''}" data-at="${g.start}">${esc(label(g))}</button>`).join('')}</div>${words ? `<p class="plain">${esc(words)}</p>` : ''}`;
-  }
+  box.innerHTML = sheetHtml(sheetView, li, t);
   box.scrollTop = top;
   // Keeps the sung line in the middle, unless the sheet is being scrolled by hand.
   const row = box.querySelector('.solo.cur') || box.querySelectorAll('.line')[Math.max(0, li)];
-  if (row && !box.matches(':hover')) box.scrollTo({ top: row.offsetTop - box.clientHeight / 2 + row.offsetHeight / 2, behavior: play ? 'smooth' : 'auto' });
+  if (row && sheetView.timed && !box.matches(':hover')) box.scrollTo({ top: row.offsetTop - box.clientHeight / 2 + row.offsetHeight / 2, behavior: play ? 'smooth' : 'auto' });
 }
 $('lines').onclick = e => { const b = e.target.closest('[data-at]'); if (b) seek(+b.dataset.at); };
 
@@ -2542,7 +2656,7 @@ function exitLive() {
   document.body.classList.remove('live-on');
   $('live').classList.add('hidden');
   $('page').removeAttribute('aria-hidden');
-  levels(); renderLyrics(); shown = -2; lit = -1; show();
+  levels(); renderChart(); lit = -1; show();
 }
 $('liveBtn').onclick = () => {
   if (!current) return;
@@ -2551,6 +2665,8 @@ $('liveBtn').onclick = () => {
 };
 $('lvExit').onclick = exitLive;
 addEventListener('keydown', e => {
+  // A dialog on top has the keys to itself.
+  if (document.querySelector('dialog[open]')) return;
   if (!current || e.ctrlKey || e.metaKey || e.altKey) {
     if (editing && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
     return;
@@ -2581,7 +2697,7 @@ addEventListener('keydown', e => {
   if (!editing) return;
   if (sel && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); step1(e.key === 'ArrowLeft' ? -1 : 1); }
   if (sel && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); dropChord(); }
-  if (e.key === 'Enter' && selLine !== null) { e.preventDefault(); startsNow(selLine, true); }
+  if (e.key === 'Enter') { e.preventDefault(); tapLine(); }
 });
 function togglePart(p) {
   mine.has(p) ? mine.delete(p) : mine.add(p);
@@ -2727,8 +2843,8 @@ $('lvParts').addEventListener('wheel', e => {
 }, { passive: false });
 $('lvParts').addEventListener('dblclick', e => { const b = e.target.closest('[data-part]'); if (b) setPartVol(b, 100); });
 
-// Puts the chords over the words. The lyrics are timed by line, not word, so each word's
-// time is a guess spread evenly over how long the line is likely sung for.
+// Puts the chords over the words. Lines are timed, not words, so each word's time is a guess
+// spread evenly over how long the line is likely sung for.
 function wordsOf(line) {
   const words = line.text.match(/\S+\s*/g) || [];
   const chars = words.reduce((a, w) => a + w.length, 0) || 1;
@@ -2740,44 +2856,14 @@ function wordsOf(line) {
   for (let k = 0, c = 0; k < words.length; c += words[k].length, k++) startOf.push(line.s + (sungEnd - line.s) * c / chars);
   return { words, startOf, sungEnd };
 }
-// Cuts a line into stretches, one per chord mark ({ g: chord, w: word it sits on, at: time }).
-function segsFor(line, words, marks) {
-  if (!marks.length) return [{ g: null, at: line.s, to: line.e, w: 0, text: line.text }];
-  if (marks[0].w > 0) marks = [{ g: null, at: line.s, w: 0 }, ...marks];
-  return marks.map((m, k) => ({
-    g: m.g, at: m.at, w: m.w, to: marks[k + 1]?.at ?? line.e,
-    text: m.w >= words.length ? '' : words.slice(m.w, marks[k + 1]?.w ?? words.length).join(''),
-  }));
-}
-function chordLine(line) {
-  const { words, startOf, sungEnd } = wordsOf(line);
-  const changes = found.segs.filter(g => g.end > line.s + 0.05 && g.start < line.e - 0.05);
-  const marks = [];
-  for (const g of changes) {
-    const at = Math.max(g.start, line.s);
-    let w = 0;
-    while (w + 1 < words.length && startOf[w + 1] <= at + 0.15) w++;
-    if (words.length && at >= sungEnd && marks.length) { marks.push({ g, at, w: words.length }); continue; }
-    // No chord is dropped. When two want the same word, the earlier steps back a word if that
-    // one is free, else this one steps forward; only with no room either way do they share it.
-    const last = marks[marks.length - 1], before = marks[marks.length - 2];
-    if (last && last.w < words.length && last.w >= w) {
-      if (last.w === w && last.w > 0 && (!before || before.w < last.w - 1)) last.w--;
-      else if (last.w + 1 < words.length) w = last.w + 1;
-      else { last.g = { many: [...(last.g.many || [last.g]), g] }; continue; }
-    }
-    marks.push({ g, at, w });
-  }
-  return segsFor(line, words, marks);
-}
 // Where each word starts in a line's text.
 function wordStarts(text) {
   const out = [], re = /\S+\s*/g;
   for (let m; (m = re.exec(text));) out.push(m.index);
   return out;
 }
-// The same, for a line whose chords were placed by hand. A placed chord sits on a letter: its
-// word (w) and how far into that word (c, 0 when left out); after the last word it follows the lyrics.
+// Cuts a line into stretches, one per chord. A chord sits on a letter: its word (w) and how far
+// into that word (c, 0 when left out); after the last word it follows the lyrics.
 function placedLine(line, chords) {
   const { words, startOf, sungEnd } = wordsOf(line), starts = wordStarts(line.text);
   const chars = words.reduce((a, w) => a + w.length, 0) || 1, on = new Map();
@@ -2785,7 +2871,7 @@ function placedLine(line, chords) {
     const inWord = c.w < words.length ? Math.min(c.c || 0, Math.max(0, words[c.w].trimEnd().length - 1)) : 0;
     const p = c.w < words.length ? starts[c.w] + inWord : line.text.length;
     const x = on.get(p) || { w: c.w, c: inWord, many: [] };
-    x.many.push({ root: c.root, minor: c.minor, dim: c.dim });
+    x.many.push(chordOnly(c));
     on.set(p, x);
   }
   // A chord inside a word is timed that far through the word.
@@ -2796,58 +2882,8 @@ function placedLine(line, chords) {
   return marks.map((m, k) => ({ g: m.g, at: m.at, w: m.w, to: marks[k + 1]?.at ?? line.e, text: line.text.slice(m.p, marks[k + 1]?.p ?? line.text.length) }));
 }
 
-// Splits the lyrics into verses at gaps, and calls any verse whose lines come back later a chorus.
-function buildSheet() {
-  const f = current.lyrics?.found, d = delay();
-  const sheet = f?.synced ? current.sheet : null;
-  const raw = f?.synced && !sheet ? parseLrc(f.synced) : [];
-  const lines = [], groups = [];
-  let gapCut = false;
-  raw.forEach((r, k) => {
-    const s = r.time + d, e = Math.min(length, raw[k + 1] ? raw[k + 1].time + d : length);
-    if (!r.text) { gapCut = true; return; }
-    // Lines timed past the end of this recording (a longer version's) are left out.
-    if (s >= length - 0.5) return;
-    const prev = lines[lines.length - 1];
-    if (!prev || gapCut || s - prev.s > 9) groups.push([]);
-    gapCut = false;
-    const line = { s, e: Math.min(e, s + 12), text: r.text };
-    groups[groups.length - 1].push(line);
-    lines.push(line);
-  });
-  const norm = t => t.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '').trim();
-  let verse = 0;
-  const sections = [];
-  groups.forEach((g, k) => {
-    const texts = g.map(l => norm(l.text));
-    const again = groups.some((o, m) => m !== k && o.filter(l => texts.includes(norm(l.text))).length >= Math.max(2, Math.ceil(g.length / 2)));
-    const nameOf = again ? 'Chorus' : `Verse ${++verse}`;
-    g.forEach(l => l.sec = sections.length);
-    sections.push({ name: nameOf, s: g[0].s, e: groups[k + 1]?.[0].s ?? length });
-  });
-  // An edited song keeps its own lines and its own section cuts, each with a start time.
-  if (sheet) {
-    sheet.lines.forEach((x, n) => {
-      const s = x.s + d, after = sheet.lines[n + 1];
-      if (s >= length - 0.5) return;
-      lines.push({ n, s, e: Math.min(length, after ? after.s + d : length, s + 12), text: x.text });
-    });
-    const names = sectionNames(sectionsOf(sheet));
-    sections.length = 0;
-    sheet.sections.forEach((x, k) => {
-      const s = Math.max(0, x.s + d);
-      if (s < length - 0.5) sections.push({ name: names[k], s, k, chords: [...(x.chords || [])].sort((a, b) => a.w - b.w) });
-    });
-    if (!sections.length || sections[0].s > 0.5) sections.unshift({ name: '', s: 0 });
-    sections.forEach((x, k) => x.e = sections[k + 1]?.s ?? length);
-    lines.forEach(l => l.sec = Math.max(0, sections.findLastIndex(x => x.s <= l.s + 0.05)));
-  } else if (sections.length && sections[0].s > 4) sections.unshift({ name: 'Intro', s: 0, e: sections[0].s, intro: true }), lines.forEach(l => l.sec++);
-  lines.forEach(l => l.segs = sheet ? placedLine(l, sheet.lines[l.n].chords) : chordLine(l));
-  return { lines, sections, timed: !!f?.synced };
-}
 function liveBuild() {
   if (!current) return;
-  const f = current.lyrics?.found;
   live = buildSheet();
   const sections = live.sections;
 
@@ -2855,14 +2891,15 @@ function liveBuild() {
   $('lvArtist').textContent = current.artist ? `· ${current.artist}` : '';
   $('lvLen').textContent = fmt(length);
   $('lvSecs').innerHTML = sections.map((x, k) => `<button type="button" data-at="${x.s}" data-sec="${k}" title="${esc(x.name)}" aria-label="${esc(x.name || 'Start')}" style="width:${((x.e - x.s) / length * 100).toFixed(2)}%">${esc(short(x.name) || '·')}</button>`).join('');
-  $('lvNote').textContent = live.timed ? ''
-    : f ? "These lyrics aren't timed to this version, so only the chords follow along." : 'No lyrics for this song, so only the chords follow along.';
   liveParts();
   liveList();
-  $('edToggle').classList.toggle('hidden', !live.timed);
+  showTools();
   liveKey = '';
   show();
 }
+// Under the lyrics in live mode: whether there's a chart, and whether it's timed.
+const liveNote = () => !current?.sheet ? 'No chords and lyrics for this song yet. Paste them in with Paste chart.'
+  : live.timed ? '' : 'Not timed yet, so the lyrics stay put. Open Edit lyrics, play the song and press Enter as each line starts.';
 
 // The drum pulse. The drum track's loudness, worked out once per song from its audio (so it
 // works whether the drums are muted or not); the sung line pulses with it.
@@ -2909,9 +2946,9 @@ function liveShow(t) {
   $('lvTime').textContent = fmt(t);
   drawPulse(t);
   if (document.activeElement !== $('lvSeek')) $('lvSeek').value = length ? t / length * 1000 : 0;
-  const i = found.segs.findIndex(g => t >= g.start && t < g.end);
-  // Which section and line we're in.
+  // Which section and line we're in. Nothing follows the song until its lines are timed.
   const L = live.lines;
+  if (!live.timed) t = -1;
   let li = -1;
   while (li + 1 < L.length && L[li + 1].s <= t) li++;
   const secIdx = live.sections.findIndex(x => t >= x.s && t < x.e);
@@ -2919,7 +2956,7 @@ function liveShow(t) {
   $('lvSec').textContent = `LYRICS${secIdx >= 0 && live.sections[secIdx].name ? ' · ' + live.sections[secIdx].name.toUpperCase() : ''}`;
   const segOn = li >= 0 ? L[li].segs.findIndex(s => t >= s.at && t < s.to) : -1;
   // While editing, the sheet is only redrawn after a change, so nothing moves under the pointer.
-  const key = editing ? `edit|${shiftBy}` : `${li}|${segOn}|${subOn(L[li], segOn, t)}|${shiftBy}|${i}|${secIdx}|${aloneAt(t, live.sections[secIdx])}`;
+  const key = editing ? `edit|${shiftBy}` : `${li}|${segOn}|${subOn(L[li], segOn, t)}|${shiftBy}|${secIdx}|${aloneAt(t, live.sections[secIdx])}`;
   if (editing) {
     [...$('lvBody').querySelectorAll('.ed-line')].forEach(el => el.classList.toggle('cur', +el.dataset.n === live.lines[li]?.n));
     // Follow the song down the sheet, until you scroll by hand.
@@ -2937,13 +2974,8 @@ function aloneHtml(x, t) {
   const rows = [...new Set(x.chords.map(c => c.w))].map(w => `<div class="cl">${x.chords.map((c, i) => c.w !== w ? '' : `<span class="${i === on ? 'cur-chord' : ''}"><b>${esc(label(c))}</b></span>`).join('')}</div>`);
   return `<button type="button" class="solo${on >= 0 ? ' cur' : ''}" data-at="${x.s}" aria-label="Jump to: ${esc(x.name)}">${rows.join('')}</button>`;
 }
-// Of two or more chords sharing a word, the one sounding now: by its own time if it has one
-// (found by listening), else the stretch shared equally (placed by hand).
-const manyOn = (s, t) => {
-  const m = s.g.many;
-  if (m.every(c => c.start !== undefined)) return Math.max(0, m.findLastIndex(c => t >= c.start));
-  return Math.max(0, Math.min(m.length - 1, Math.floor((t - s.at) / ((s.to - s.at) || 1) * m.length)));
-};
+// Of two or more chords sharing a word, the one sounding now: they share its stretch equally.
+const manyOn = (s, t) => Math.max(0, Math.min(s.g.many.length - 1, Math.floor((t - s.at) / ((s.to - s.at) || 1) * s.g.many.length)));
 const subOn = (l, k, t) => l && k >= 0 && l.segs[k].g?.many ? manyOn(l.segs[k], t) : -1;
 const segHtml = (segs, cur, t) => `<div class="cl">${segs.map(s => {
   const st = cur && t >= s.at && t < s.to ? 'now' : cur && t >= s.to ? 'sung' : '';
@@ -2975,25 +3007,17 @@ function fitLines(box) {
   });
 }
 function liveLyrics(t, li) {
-  const L = live.lines, body = $('lvBody');
-  if (!L.length) {
-    // No timed lyrics: the coming chords, big.
-    const i = Math.max(0, found.segs.findIndex(g => t >= g.start && t < g.end));
-    const ahead = found.segs.slice(i).filter(g => g.root >= 0).slice(0, 8);
-    body.innerHTML = `<div class="lv-empty"><div class="cl">${ahead.map((g, k) => `<span class="${k === 0 ? 'now' : ''}"><em style="font-size:52px">${esc(label(g))}  </em></span>`).join('')}</div></div>`;
-    return;
-  }
+  const body = $('lvBody');
+  if (!current.sheet) { body.innerHTML = '<div class="lv-empty"><p>No chords and lyrics for this song yet.</p></div>'; return; }
   // The whole song as one sheet, like the lyrics outside live mode, with the chords over the words.
   const top = body.querySelector('.lv-list')?.scrollTop ?? 0;
-  // A section's heading, and its own chords if it has any.
-  const heading = x => `${x.name ? `<span class="lbl sec">${esc(x.name)}</span>` : ''}${x.chords?.length ? aloneHtml(x, t) : ''}`;
   body.innerHTML = `<div class="lv-list">${sheetHtml(live, li, t)}</div>`;
   fitLines(body);
   // In a section played without words it follows that; otherwise the sung line.
   const list = body.firstChild, row = list.querySelector('.solo.cur') || list.querySelectorAll('.line')[Math.max(0, li)];
   // Redrawing starts at the top, so go back to where it was before moving on.
   list.scrollTop = top;
-  if (follow) list.scrollTo({ top: row.offsetTop - list.clientHeight / 2 + row.offsetHeight / 2, behavior: play ? 'smooth' : 'auto' });
+  if (follow && row && live.timed) list.scrollTo({ top: row.offsetTop - list.clientHeight / 2 + row.offsetHeight / 2, behavior: play ? 'smooth' : 'auto' });
 }
 
 /* ---------- editing the sheet by hand ---------- */
@@ -3001,7 +3025,7 @@ function liveLyrics(t, li) {
 // rules: line times (before the Timing nudge), section names, and the chord on each word.
 const SECTIONS = ['Intro', 'Verse', 'Pre-chorus', 'Chorus', 'Bridge', 'Solo', 'Outro'];
 // sel: the chord chosen ({ n, w, c, i }); spot: the place chosen for the next chord ({ n, w, c }).
-let editing = false, sel = null, spot = null, selLine = null, history_ = [], fresh = false, dragged = null, picked = null;
+let editing = false, sel = null, spot = null, selLine = null, history_ = [], dragged = null, picked = null;
 const plain = name => name.replace(/ \d+$/, '');
 // Verses are numbered by where they fall, so moving one renumbers the rest.
 function sectionNames(list) {
@@ -3026,14 +3050,25 @@ const listOf = n => n >= 0 ? sheetLines()[n].chords : (current.sheet.sections[-1
 const rowCount = chords => Math.max(2, ...chords.map(c => c.w + 2));
 // The chords that belong to the song's key, as steps up from its root.
 function family() {
-  const steps = found.key.minor
+  const key = songKey(), steps = key.minor
     ? [[0, 'm'], [2, 'dim'], [3, ''], [5, 'm'], [7, 'm'], [7, ''], [8, ''], [10, '']]
     : [[0, ''], [2, 'm'], [4, 'm'], [5, ''], [7, ''], [9, 'm'], [11, 'dim']];
-  return steps.map(([up, kind]) => ({ root: (found.key.root + up) % 12, minor: kind === 'm', dim: kind === 'dim' }));
+  return steps.map(([up, kind]) => triad((key.root + up) % 12, kind === 'm' ? 1 : kind === 'dim' ? 2 : 0));
 }
-const chordCode = c => `${c.root},${c.dim ? 2 : +c.minor}`;
-const chordFrom = code => { const [root, kind] = code.split(',').map(Number); return { root, minor: kind === 1, dim: kind === 2 }; };
-const allChords = () => [0, 1, 2].flatMap(kind => SHARP.map((_, root) => ({ root, minor: kind === 1, dim: kind === 2 })));
+const triad = (root, kind) => ({ root, minor: kind === 1, ...(kind === 2 ? { dim: true } : {}) });
+// A chord as text for the page's buttons: "7,0,sus4," is Gsus4, "2,0,,6" is D/F#.
+const chordCode = c => [c.root, c.dim ? 2 : +!!c.minor, c.ext || '', c.bass ?? ''].join(',');
+const chordFrom = code => {
+  const [root, kind, ext, bass] = code.split(','), c = triad(+root, +kind);
+  if (ext) c.ext = ext;
+  if (bass) c.bass = +bass;
+  return c;
+};
+const allChords = () => [0, 1, 2].flatMap(kind => SHARP.map((_, root) => triad(root, kind)));
+// A chord without its place on the line.
+const chordOnly = ({ w, c, ...chord }) => chord;
+// Renames a chord where it is: root, kind, extension and bass all from the new one.
+const setChord = (c, to) => { for (const k of ['root', 'minor', 'dim', 'ext', 'bass']) delete c[k]; Object.assign(c, to); };
 const redraw = () => { liveKey = ''; showTools(); show(); };
 const sheetLines = () => current.sheet.lines;
 // A letter can hold several chords; i is the place among them, in reading order.
@@ -3055,21 +3090,17 @@ function addAt(to, chord, i) {
 }
 
 function beginEdit() {
-  fresh = !current.sheet;
-  if (fresh) {
-    current.sheet = { sections: live.sections.map(x => ({ name: plain(x.name), s: Math.max(0, x.s - delay()) })), lines: live.lines.map(l => {
-      return { s: l.s - delay(), text: l.text,
-        chords: l.segs.flatMap(x => x.g ? (x.g.many || [x.g]).map(c => ({ w: x.w, root: c.root, minor: c.minor })) : []) };
-    }) };
-  }
+  if (!current.sheet) return openChart();
   sectionsOf(current.sheet);
-  editing = true; sel = spot = selLine = picked = null; history_ = [];
+  editing = true; sel = spot = picked = null; history_ = [];
+  // Ready to time: the first line that isn't yet is selected, for Enter.
+  const first = sheetLines().findIndex(l => l.guess);
+  selLine = first >= 0 ? first : null;
   liveBuild(); showTools();
+  if (first >= 0) editScroll($('lvBody').querySelector('.ed-line.sel'));
 }
 function endEdit() {
   if (!editing) return;
-  // Looking without touching leaves the song on automatic.
-  if (fresh && !history_.length) delete current.sheet;
   editing = false; sel = spot = selLine = picked = null;
   showTools();
 }
@@ -3093,21 +3124,24 @@ function openEditor() {
 }
 $('mainEdit').onclick = openEditor;
 function showTools() {
-  $('edToggle').textContent = editing ? 'Done' : 'Edit lyrics';
+  $('edToggle').textContent = editing ? 'Done' : current?.sheet ? 'Edit lyrics' : 'Paste chart';
   $('lvFollow').classList.toggle('hidden', editing);
-  $('edUndo').classList.toggle('hidden', !editing); $('edReset').classList.toggle('hidden', !editing);
+  for (const id of ['edTap', 'edUndo', 'edText']) $(id).classList.toggle('hidden', !editing);
   $('edUndo').disabled = !history_.length;
   const c = editing && sel ? chordAt(sel) : null;
   $('edChord').classList.toggle('hidden', !c);
   if (c) {
-    $('edName').innerHTML = allChords().map(x => `<option value="${chordCode(x)}">${label(x)}</option>`).join('') + '<option value="-1,0">– (no chord)</option>';
+    // A chord written like Gsus4 is one of the choices too.
+    const list = allChords();
+    if (!list.some(x => chordCode(x) === chordCode(c))) list.unshift(chordOnly(c));
+    $('edName').innerHTML = list.map(x => `<option value="${chordCode(x)}">${esc(label(x))}</option>`).join('') + '<option value="-1,0,,">– (no chord)</option>';
     $('edName').value = chordCode(c);
   }
   $('edSide').classList.toggle('hidden', !editing);
   $('lvList').classList.toggle('hidden', editing);
   if (editing) showSide();
-  $('lvNote').textContent = editing ? 'Tap a word, then a chord in the panel to add or remove it there. Drag a chord onto any letter, or onto another chord to join them. Double-click or right-click a chord to delete it; ← → move a selected one a letter. Drag sections between lines. Select a line and press Enter as it starts.'
-    : live.timed ? '' : $('lvNote').textContent;
+  $('lvNote').textContent = editing ? 'To time it, play the song and press Enter (or Line starts now) as each line starts: the selected line takes that moment, then the next is selected. Click a line to select it; − and + nudge it. Tap a word, then a chord in the panel to add or remove it there. Drag a chord onto any letter, or onto another chord to join them. Double-click or right-click a chord to delete it; ← → move a selected one a letter. Drag sections between lines.'
+    : liveNote();
 }
 function showSide() {
   const button = c => `<button type="button" data-chord="${chordCode(c)}"${picked === chordCode(c) ? ' class="sel"' : ''}>${label(c)}</button>`;
@@ -3128,9 +3162,15 @@ function placeSection(at, name, k) {
   });
 }
 // Every change goes through here, so it can be undone and is saved with the song.
+// Lines whose times changed take their sections along, and untimed ones are spread out again.
 function change(fn) {
-  history_.push(JSON.stringify(current.sheet));
+  const was = current.sheet, times = was.lines.map(l => l.s), pins = pinCuts(was);
+  history_.push(JSON.stringify(was));
   fn();
+  if (current.sheet === was) {
+    spread(was);
+    if (was.lines.some((l, k) => l.s !== times[k])) unpin(was, pins);
+  }
   sectionsOf(current.sheet);
   saveMeta(current);
   liveBuild(); showTools();
@@ -3193,18 +3233,24 @@ function dropChord() {
   sel = null;
   change(() => listOf(n).splice(listOf(n).indexOf(c), 1));
 }
-// Sets when a line starts, pushing its neighbours along so the lines stay in order.
+// Sets when a line starts; it counts as timed from then on. Timed lines around it are pushed
+// along so the lines stay in order.
 function setStart(n, to) {
   sel = null;
   change(() => {
     const L = sheetLines();
-    // A cut placed right on a line moves with that line.
-    const tied = current.sheet.sections.map(x => [x, L.find(l => Math.abs(l.s - x.s) < 0.05)]).filter(([, l]) => l);
-    L[n].s = Math.max(0, to);
-    for (let k = n + 1; k < L.length; k++) L[k].s = Math.max(L[k].s, L[k - 1].s + 0.2);
-    for (let k = n - 1; k >= 0; k--) L[k].s = Math.max(0, Math.min(L[k].s, L[k + 1].s - 0.2));
-    tied.forEach(([x, l]) => x.s = l.s);
+    L[n].s = Math.max(0, Math.round(to * 100) / 100);
+    delete L[n].guess;
+    let last = L[n].s;
+    for (let k = n + 1; k < L.length; k++) if (!L[k].guess) last = L[k].s = Math.max(L[k].s, last + 0.2);
+    last = L[n].s;
+    for (let k = n - 1; k >= 0; k--) if (!L[k].guess) last = L[k].s = Math.max(0, Math.min(L[k].s, last - 0.2));
   });
+}
+// Tapping along: the selected line, or else the first not timed yet, starts now.
+function tapLine() {
+  const L = sheetLines();
+  if (L.length) startsNow(selLine ?? Math.max(0, L.findIndex(l => l.guess)), true);
 }
 function startsNow(n, moveOn) {
   selLine = moveOn && n + 1 < sheetLines().length ? n + 1 : n;
@@ -3248,7 +3294,7 @@ function editSheet(li) {
     while (next < cuts.length && cuts[next].s <= l.s + 0.05) marks += mark(next++);
     return `${marks}<div class="ed-line${selLine === n ? ' sel' : ''}${live.lines[li]?.n === n ? ' cur' : ''}" data-n="${n}">
       <div class="ed-bar">
-        <button type="button" class="tog mono" data-do="play" title="Play from this line">▶ ${fmt(Math.max(0, l.s + delay()))}</button>
+        <button type="button" class="tog mono${l.guess ? ' guess' : ''}" data-do="play" title="${l.guess ? 'Not timed yet: about here. ' : ''}Play from this line">▶ ${l.guess ? '≈' : ''}${fmt(Math.max(0, l.s + delay()))}</button>
         <button type="button" class="tog" data-do="early" aria-label="Start a quarter second earlier">−</button>
         <button type="button" class="tog" data-do="late" aria-label="Start a quarter second later">+</button>
         <button type="button" class="tog" data-do="now">Starts now</button>
@@ -3437,33 +3483,40 @@ $('lvBody').addEventListener('contextmenu', e => {
 $('edSide').addEventListener('click', e => {
   const chip = e.target.closest('[data-chord]'), sec = e.target.closest('[data-sec]');
   if (sec) return placeSection(selLine !== null ? sheetLines()[selLine].s : now() - delay(), sec.dataset.sec);
-  if (!chip) return;
-  // With a chord selected this renames it. With a word chosen it adds the chord there, or takes
-  // it away if it's there already. Otherwise it's the chord the next tap on a word adds.
-  if (sel) { const c = chordAt(sel); return change(() => Object.assign(c, chordFrom(chip.dataset.chord))); }
-  if (spot) {
-    const have = chordsAt(spot.n, spot.w, spot.c).find(x => chordCode(x) === chip.dataset.chord);
-    return have ? change(() => listOf(spot.n).splice(listOf(spot.n).indexOf(have), 1)) : addAt(spot, chordFrom(chip.dataset.chord));
-  }
-  picked = picked === chip.dataset.chord ? null : chip.dataset.chord;
-  showSide();
+  if (chip) useChord(chip.dataset.chord);
 });
-$('edToggle').onclick = () => editing ? finishEdit() : beginEdit();
+// With a chord selected this renames it. With a word chosen it adds the chord there, or takes
+// it away if it's there already. Otherwise it's the chord the next tap on a word adds.
+function useChord(code) {
+  if (sel) { const c = chordAt(sel); return change(() => setChord(c, chordFrom(code))); }
+  if (spot) {
+    const have = chordsAt(spot.n, spot.w, spot.c).find(x => chordCode(x) === code);
+    return have ? change(() => listOf(spot.n).splice(listOf(spot.n).indexOf(have), 1)) : addAt(spot, chordFrom(code));
+  }
+  picked = picked === code ? null : code;
+  showSide();
+}
+// Any chord, typed: Gsus4, Bbmaj7, D/F#…
+$('edType').addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  e.preventDefault();
+  const c = readChord(e.target.value.trim());
+  e.target.classList.toggle('bad', !c);
+  if (!c) return;
+  e.target.value = '';
+  useChord(chordCode(c));
+});
+$('edType').addEventListener('input', e => e.target.classList.remove('bad'));
+$('edToggle').onclick = () => editing ? finishEdit() : current?.sheet ? beginEdit() : openChart();
 $('edUndo').onclick = undo;
-$('edReset').onclick = () => {
-  if (!confirm('Throw away your changes to this song and go back to the automatic lyrics and chords?')) return;
-  delete current.sheet;
-  editing = false; sel = spot = selLine = picked = null;
-  saveMeta(current);
-  liveBuild(); showTools();
-  if (modal) beginEdit();
-};
+$('edTap').onclick = e => { tapLine(); e.currentTarget.blur(); };
+$('edText').onclick = openChart;
 $('edLeft').onclick = () => step1(-1);
 $('edRight').onclick = () => step1(1);
 $('edDrop').onclick = dropChord;
 $('edName').onchange = e => {
   const c = chordAt(sel), to = chordFrom(e.target.value);
-  change(() => Object.assign(c, to));
+  change(() => setChord(c, to));
   e.target.blur();
 };
 
@@ -3544,7 +3597,8 @@ function fitRow(row, box) {
 // Each moves up a place as the song goes on. Returns what is on show, so it only moves then.
 function drawScreen(doc, was) {
   if (!current) return was;
-  const t = now(), L = live.lines, el = id => doc.getElementById(id);
+  // Nothing follows the song until its lines are timed.
+  const t = live.timed ? now() : -1, L = live.lines, el = id => doc.getElementById(id);
   let li = -1;
   while (li + 1 < L.length && L[li + 1].s <= t) li++;
   const next = L[li + 1], wait = next ? next.s - t : 0;
@@ -3564,7 +3618,7 @@ function drawScreen(doc, was) {
 
   const key = `${current.id}|${focus}|${note}`, box = el('words');
   if (key !== was) {
-    const text = !L.length ? 'No timed lyrics for this song' : focus >= L.length ? current.title : '♪';
+    const text = !L.length ? (current.sheet ? '♪' : 'No lyrics for this song yet') : focus >= L.length ? current.title : '♪';
     const want = new Map();
     if (L[focus - 1]) want.set(`${focus - 1}`, 'prev');
     want.set(note ? `note${focus}` : `${focus}`, 'cur');
@@ -3584,7 +3638,7 @@ function drawScreen(doc, was) {
       if (!row) {
         row = doc.createElement('div');
         row.dataset.id = id;
-        row.textContent = L[id] ? L[id].text : text;
+        row.textContent = L[id] ? L[id].text || '♪' : text;
         row.className = `ln ${!was ? place : place === 'prev' ? 'gone' : 'coming'}`;
         box.append(row);
         fitRow(row, box);

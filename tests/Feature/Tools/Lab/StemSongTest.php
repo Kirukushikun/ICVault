@@ -34,7 +34,7 @@ class StemSongTest extends TestCase
     public function test_a_song_sent_in_pieces_comes_back_exactly(): void
     {
         // Spaces, empty text and empty objects are what request input would have changed.
-        $meta = '{"title":"Always","artist":"","seconds":14.5,"from":"https:\/\/youtu.be\/x","chords":{"segs":[],"key":{}},"lyrics":{"plain":"  hello \n"}}';
+        $meta = '{"title":"Always","artist":"","seconds":14.5,"from":"https:\/\/youtu.be\/x","sheet":{"key":{},"lines":[{"s":0,"guess":true,"text":"  hello \n","chords":[]}],"sections":[]}}';
         $audio = random_bytes(2500);
 
         $this->begin($meta, 2500)->assertOk()->assertJson(['received' => 0, 'ready' => false]);
@@ -52,7 +52,7 @@ class StemSongTest extends TestCase
 
     public function test_numbers_inside_the_details_are_not_taken_for_the_requests_own(): void
     {
-        $meta = '{"title":"Song","seconds":1,"chords":{},"bytes":3,"version":9,"offset":7}';
+        $meta = '{"title":"Song","seconds":1,"bytes":3,"version":9,"offset":7}';
 
         $this->begin($meta, 10)->assertOk();
         $this->assertSame(10, StemSong::first()->bytes);
@@ -105,7 +105,7 @@ class StemSongTest extends TestCase
         $this->begin(bytes: StemSongStore::MAX_SONG_BYTES + 1)->assertUnprocessable();
         $this->begin(bytes: 0)->assertUnprocessable();
         $this->begin('not json', 10)->assertUnprocessable();
-        $this->begin('{"title":"No chords"}', 10)->assertUnprocessable();
+        $this->begin('{"title":"No length"}', 10)->assertUnprocessable();
 
         $this->assertDatabaseCount('stem_songs', 0);
     }
@@ -228,7 +228,7 @@ class StemSongTest extends TestCase
         $this->assertModelExists($other);
     }
 
-    private function begin(string $meta = '{"title":"Song","seconds":1,"chords":{}}', int $bytes = 10, string $id = self::ID): TestResponse
+    private function begin(string $meta = '{"title":"Song","seconds":1}', int $bytes = 10, string $id = self::ID): TestResponse
     {
         return $this->send('POST', route('lab.stems.songs.store', [$id, 'bytes' => $bytes]), $meta);
     }
@@ -245,7 +245,7 @@ class StemSongTest extends TestCase
 
     private function edit(int $version, string $title): TestResponse
     {
-        return $this->send('PUT', route('lab.stems.songs.update', [self::ID, 'version' => $version]), json_encode(['title' => $title, 'seconds' => 1, 'chords' => ['key' => []]]));
+        return $this->send('PUT', route('lab.stems.songs.update', [self::ID, 'version' => $version]), json_encode(['title' => $title, 'seconds' => 1, 'sheet' => ['key' => []]]));
     }
 
     private function send(string $method, string $url, string $body, string $type = 'application/json'): TestResponse
@@ -257,7 +257,7 @@ class StemSongTest extends TestCase
     {
         $song = StemSong::create([
             'user_id' => $user->id, 'uuid' => $id, 'title' => 'Saved song', 'seconds' => 1,
-            'meta' => '{"title":"Saved song","seconds":1,"chords":{}}', 'bytes' => $bytes, 'ready_at' => now(),
+            'meta' => '{"title":"Saved song","seconds":1}', 'bytes' => $bytes, 'ready_at' => now(),
         ])->refresh();
         Storage::disk('local')->put($song->path(), 'audio');
 

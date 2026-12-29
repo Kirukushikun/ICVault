@@ -212,7 +212,7 @@ final readonly class StemSongStore
     {
         $song = json_decode($meta, true);
 
-        if (! is_array($song) || ! is_string($song['title'] ?? null) || ! is_array($song['chords'] ?? null) || ! is_numeric($song['seconds'] ?? null)) {
+        if (! is_array($song) || ! is_string($song['title'] ?? null) || ! is_numeric($song['seconds'] ?? null)) {
             $this->refuse("The song's details arrived damaged.");
         }
 
