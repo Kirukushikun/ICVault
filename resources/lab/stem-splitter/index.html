@@ -3051,7 +3051,11 @@ addEventListener('keydown', e => {
   }
   if (e.key.toLowerCase() === 'f' && !editing && !e.repeat) { e.preventDefault(); return setFollow(!follow); }
   if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(e.key) && !e.target.matches('input')) letGo();
-  if (e.key === ' ' && (editing || e.target === document.body)) { e.preventDefault(); $('lvPlay').click(); }
+  // Space always plays or pauses in live mode, even with a button or slider focused.
+  if (e.key === ' ') {
+    e.preventDefault();
+    if (!e.repeat) { document.activeElement?.matches?.('button,[role=button],input[type=range],input[type=checkbox]') && document.activeElement.blur(); $('lvPlay').click(); }
+  }
   if (!editing) return;
   if (sel && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); step1(e.key === 'ArrowLeft' ? -1 : 1); }
   if (sel && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); dropChord(); }
