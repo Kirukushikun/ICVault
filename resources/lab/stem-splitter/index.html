@@ -329,6 +329,8 @@
   .ed-mark i{flex:1;height:2px;border-radius:2px;background:#be123c}
   .ed-mark button{width:28px;height:28px;flex:none;display:flex;align-items:center;justify-content:center;border:0;border-radius:8px;background:transparent;color:#a1a1aa}
   .ed-mark button:hover{background:#be123c;color:#fff}
+  .ed-mark .mono{font-size:12px;color:#a1a1aa}
+  .ed-mark .tog{width:auto;min-width:0;height:28px;padding:0 10px;border:1px solid #2e2e38;background:#15151c;color:#e4e4e7;font-size:12px}
   .ed-line.before{border-top:3px solid #fb7185}
   .ed-line.after{border-bottom:3px solid #fb7185}
   .lv-list .sec{padding:14px 16px 0;color:#fda4af}
@@ -3309,6 +3311,11 @@ function tapLine() {
   const L = sheetLines();
   if (L.length) startsNow(selLine ?? Math.max(0, L.findIndex(l => l.guess)), true);
 }
+// The intro starts where the song is now, but always ahead of the first line.
+function introStartsNow(k) {
+  const first = sheetLines()[0], at = now() - delay();
+  placeSection(first ? Math.min(at, Math.max(0, first.s - 0.1)) : at, 'Intro', k);
+}
 function startsNow(n, moveOn) {
   selLine = moveOn && n + 1 < sheetLines().length ? n + 1 : n;
   sel = null;
@@ -3343,7 +3350,9 @@ function editSheet(li) {
     return `<div class="ed-chords" data-n="${n}">${Array.from({ length: rowCount(listOf(n)) }, (_, w) =>
       `<span class="ed-w ed-end" data-w="${w}"><span class="ed-row">${slot(chips(n, w), `Add a chord to ${esc(names[k])}, row ${w + 1}`)}</span></span>`).join('')}</div>`;
   };
-  const mark = k => `<div class="ed-mark" draggable="true" data-k="${k}"><b>${esc(names[k])}</b><i></i>
+  // Only an intro is timed from its header: it has no line of its own, and it ends where the next section's first line starts.
+  const startsAt = k => cuts[k].name === 'Intro' ? `<span class="mono">${fmt(Math.max(0, cuts[k].s + delay()))}</span><button type="button" class="tog" data-do="now" title="The intro starts at the moment the song is at now">Starts now</button>` : '';
+  const mark = k => `<div class="ed-mark" draggable="true" data-k="${k}"><b>${esc(names[k])}</b><i></i>${startsAt(k)}
     <button type="button" data-do="drop" aria-label="Remove ${esc(names[k])}"><svg class="ti" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>${alone(k)}`;
   let next = 0;
   body.innerHTML = `<div class="lv-list" style="padding:0">${sheetLines().map((l, n) => {
@@ -3374,6 +3383,7 @@ $('lvBody').addEventListener('click', e => {
   const marker = editing && e.target.closest('.ed-mark');
   if (marker) {
     if (e.target.closest('[data-do="drop"]')) change(() => current.sheet.sections.splice(+marker.dataset.k, 1));
+    if (e.target.closest('[data-do="now"]')) introStartsNow(+marker.dataset.k);
     return;
   }
   const line = editing && e.target.closest('.ed-line, .ed-chords');
