@@ -220,18 +220,24 @@
   .lv-title{font:600 22px 'Space Grotesk',sans-serif;color:#fafafa}
   .lv-title span{color:#a1a1aa;font-weight:500;font-size:16px}
   .lv-parts{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-  /* Each part's button: its own colour means you hear it, and the colour fills it as far as
-     its volume. Muted is a plain dark button, its level just a faint shade of its colour. */
-  #lvParts .pill{touch-action:pan-y;user-select:none;cursor:ew-resize;border-color:var(--c);color:#0b0b10;
-    background:linear-gradient(90deg,var(--c) var(--v),#121218 var(--v))}
-  /* the icon goes dark once the colour has filled past it; muted, it keeps its own colour */
-  #lvParts .pill.icon-on:not([aria-pressed=true])>span{color:#0b0b10!important}
+  /* Each part's button: heard, it's tinted with its own colour as far as its volume, with a bright
+     bar along the bottom at the exact level; the name stays white and the icon its colour at any
+     volume. Muted, it goes dark and grey, keeping a faint bar so its level still shows. */
+  #lvParts .pill{position:relative;touch-action:pan-y;user-select:none;cursor:ew-resize;border-radius:12px;padding:0 10px 0 12px;
+    color:#fafafa;border-color:color-mix(in srgb,var(--c) 55%,transparent);
+    background:linear-gradient(var(--c),var(--c)) left bottom/var(--v) 3px no-repeat,
+      linear-gradient(90deg,color-mix(in srgb,var(--c) 30%,#121218) var(--v),#121218 var(--v));
+    transition:border-color .15s,color .15s}
+  #lvParts .pill:hover{border-color:var(--c)}
+  #lvParts .pill>span{color:var(--c)}
+  #lvParts .pill kbd{min-width:18px;line-height:16px;font-size:10px;background:transparent;border-color:rgba(255,255,255,.22);color:#d4d4d8;margin-left:2px}
+  #lvParts .pill[aria-pressed=true]{color:#71717a;border-color:#26262f;
+    background:linear-gradient(#3f3f4a,#3f3f4a) left bottom/var(--v) 3px no-repeat,#0e0e13}
+  #lvParts .pill[aria-pressed=true]:hover{border-color:#3f3f4a;color:#a1a1aa}
+  #lvParts .pill[aria-pressed=true]>span{color:#52525b}
   #lvParts .pill[aria-pressed=true] .ti{color:inherit}
-  #lvParts .pill.low{color:#e4e4e7}
-  #lvParts .pill kbd{background:#0b0b10;border-color:#0b0b10;color:#fff}
-  #lvParts .pill[aria-pressed=true]{border-color:#2e2e38;color:#a1a1aa;background:linear-gradient(90deg,color-mix(in srgb,var(--c) 14%,#121218) var(--v),#121218 var(--v))}
-  #lvParts .pill[aria-pressed=true] kbd{background:transparent;border-color:#3f3f4a;color:#a1a1aa}
-  #lvParts .pill .pct{display:none;font:600 12px 'JetBrains Mono',monospace;min-width:34px;text-align:right}
+  #lvParts .pill[aria-pressed=true] kbd{border-color:#2e2e38;color:#71717a}
+  #lvParts .pill .pct{display:none;font:600 11px 'JetBrains Mono',monospace;min-width:32px;text-align:right;color:#fafafa}
   #lvParts .pill.vol-drag .pct{display:inline}
   #lvParts .pill.vol-drag kbd{display:none}
   /* opened from the main page: a popup holding just the editor and the player */
@@ -2783,8 +2789,7 @@ $('lvBody').addEventListener('wheel', letGo, { passive: true });
 $('lvBody').addEventListener('touchmove', letGo, { passive: true });
 $('lvBody').addEventListener('pointerdown', e => { if (e.target.classList.contains('lv-list') && e.offsetX >= e.target.clientWidth) letGo(); });
 function liveParts() {
-  $('lvParts').innerHTML = TRACKS.map((t, k) => `<button type="button" class="pill" data-part="${t.name}" aria-pressed="${mine.has(t.name)}" style="--c:${t.color};--v:${partVol(t.name)}%" title="Coloured is heard. Click: mute or unmute. Drag sideways or scroll: fill the colour, its volume. Double-click: full volume."><span style="display:contents;color:${t.color}">${icon(t.name)}</span>${t.name} <kbd>${KEYS[k]}</kbd><b class="pct">${partVol(t.name)}%</b></button>`).join('');
-  $('lvParts').querySelectorAll('[data-part]').forEach(tint);
+  $('lvParts').innerHTML = TRACKS.map((t, k) => `<button type="button" class="pill" data-part="${t.name}" aria-pressed="${mine.has(t.name)}" style="--c:${t.color};--v:${partVol(t.name)}%" title="Coloured is heard. Click: mute or unmute. Drag sideways or scroll: fill the colour, its volume. Double-click: full volume."><span style="display:contents">${icon(t.name)}</span>${t.name} <kbd>${KEYS[k]}</kbd><b class="pct">${partVol(t.name)}%</b></button>`).join('');
 }
 
 // Each part's own volume in live mode, on top of Backing; its colour fills its button that far.
@@ -2800,18 +2805,8 @@ function setPartVol(b, v) {
   partVols[name] = v;
   localStorage.setItem(VOL_KEY, JSON.stringify(partVols));
   b.style.setProperty('--v', `${v}%`);
-  tint(b);
   b.querySelector('.pct').textContent = `${v}%`;
   levels();
-}
-// Light or dark, by what's behind it: the name goes dark once the colour reaches past its
-// middle, the icon once the colour has covered it.
-function tint(b) {
-  const v = partVol(b.dataset.part), w = b.clientWidth || 1, ic = b.querySelector('.ti');
-  // The name sits between the icon and the button's right padding.
-  const label = (ic.offsetLeft + ic.offsetWidth + w - parseFloat(getComputedStyle(b).paddingRight)) / 2;
-  b.classList.toggle('icon-on', v / 100 * w >= ic.offsetLeft + ic.offsetWidth);
-  b.classList.toggle('low', v / 100 * w < label);
 }
 let volDrag = null, volMoved = false;
 $('lvParts').addEventListener('pointerdown', e => {
