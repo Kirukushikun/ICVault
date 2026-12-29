@@ -3311,10 +3311,9 @@ function tapLine() {
   const L = sheetLines();
   if (L.length) startsNow(selLine ?? Math.max(0, L.findIndex(l => l.guess)), true);
 }
-// The intro starts where the song is now, but always ahead of the first line.
+// The intro starts where the song is now, wherever that is: a verse can come before it.
 function introStartsNow(k) {
-  const first = sheetLines()[0], at = now() - delay();
-  placeSection(first ? Math.min(at, Math.max(0, first.s - 0.1)) : at, 'Intro', k);
+  placeSection(now() - delay(), 'Intro', k);
 }
 function startsNow(n, moveOn) {
   selLine = moveOn && n + 1 < sheetLines().length ? n + 1 : n;
@@ -3350,7 +3349,7 @@ function editSheet(li) {
     return `<div class="ed-chords" data-n="${n}">${Array.from({ length: rowCount(listOf(n)) }, (_, w) =>
       `<span class="ed-w ed-end" data-w="${w}"><span class="ed-row">${slot(chips(n, w), `Add a chord to ${esc(names[k])}, row ${w + 1}`)}</span></span>`).join('')}</div>`;
   };
-  // Only an intro is timed from its header: it has no line of its own, and it ends where the next section's first line starts.
+  // Only an intro is timed from its header: it has no line of its own, it can start anywhere in the song, and it ends where the next section's first line starts.
   const startsAt = k => cuts[k].name === 'Intro' ? `<span class="mono">${fmt(Math.max(0, cuts[k].s + delay()))}</span><button type="button" class="tog" data-do="now" title="The intro starts at the moment the song is at now">Starts now</button>` : '';
   const mark = k => `<div class="ed-mark" draggable="true" data-k="${k}"><b>${esc(names[k])}</b><i></i>${startsAt(k)}
     <button type="button" data-do="drop" aria-label="Remove ${esc(names[k])}"><svg class="ti" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>${alone(k)}`;
