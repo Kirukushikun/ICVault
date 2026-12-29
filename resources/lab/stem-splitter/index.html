@@ -26,6 +26,16 @@
   body.live-on{overflow:hidden}
   a{color:#fda4af;text-decoration:none}a:hover{color:#fecdd3}
   button{font-family:inherit;cursor:pointer}
+  /* One scrollbar for everything: slim, dark, and crimson when it's under the pointer. */
+  *{scrollbar-width:thin;scrollbar-color:#33333d transparent}
+  @supports selector(::-webkit-scrollbar){
+    *{scrollbar-width:auto;scrollbar-color:auto}
+    ::-webkit-scrollbar{width:12px;height:12px}
+    ::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
+    ::-webkit-scrollbar-thumb{background:#33333d;border:3px solid transparent;background-clip:content-box;border-radius:999px;min-height:40px}
+    ::-webkit-scrollbar-thumb:hover{background:#be123c;background-clip:content-box}
+    ::-webkit-scrollbar-thumb:active{background:#e11d48;background-clip:content-box}
+  }
   button:disabled{cursor:default;opacity:.45}
   button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #fb7185;outline-offset:2px}
   input[type=range]{accent-color:#e11d48;cursor:pointer}
@@ -51,7 +61,7 @@
   /* "size" containment keeps a long library from making the row taller than the song beside it */
   .cols>.side{contain:size;min-height:460px}
   .side #libPane,.side #setPane{flex:1;min-height:0}
-  .side .songs,.side .set{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#2e2e38 transparent}
+  .side .songs,.side .set{flex:1;min-height:0;overflow-y:auto}
   .side .songs>*,.side .set>*{flex:none}
   @media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}.cols>.side{contain:none;min-height:0}}
   .main{flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:20px}
@@ -257,7 +267,7 @@
   .cl .now em{color:#fff}
   .cl b i{font-style:normal}
   .cl .now b i:not(.on){opacity:.55}
-  .lv-list{position:relative;flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:120px 0;scrollbar-width:thin;scrollbar-color:#2e2e38 transparent}
+  .lv-list{position:relative;flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:120px 0}
   .lv-list button{flex:none;display:block;text-align:left;border:0;border-radius:12px;padding:10px 16px;background:transparent}
   .lv-list button.cur{background:#1f0b12}
   /* The sung line: a crimson bar down its left edge, its colour fading out to the right.
@@ -360,6 +370,21 @@
   .lv-back{display:flex;align-items:center;gap:10px;font-size:13px;color:#a1a1aa}
   .lv-back input{width:110px}
 
+  /* placeholders: grey shapes with a light sweep, shown while the library or a song loads */
+  .sk-b{display:block;border-radius:6px;background:linear-gradient(90deg,#1b1b23 0%,#262630 50%,#1b1b23 100%) 0 0/200% 100%;animation:sk 1.3s ease-in-out infinite}
+  @keyframes sk{from{background-position:200% 0}to{background-position:-200% 0}}
+  .row.sk{pointer-events:none}
+  .row.sk .ini{border-radius:10px;font-size:0}
+  .row.sk .txt{gap:8px}
+  .sk-row{display:flex;align-items:center;gap:14px}
+  .sk-boxes{display:flex;gap:12px}
+  .sk-boxes>span{flex:1 1 0;min-width:0}
+  .sk-boxes>span:first-child{flex:2 1 0}
+  .sk-lyr{display:flex;flex-direction:column;gap:14px;padding:18px;background:#16161d;border:1px solid #26262f;border-radius:14px;height:260px;overflow:hidden}
+  .sk-stem{height:54px;border-radius:12px}
+  .sk-note{font-size:12px;color:#a1a1aa}
+  #result.loading{display:none!important}
+  @media(prefers-reduced-motion:reduce){.sk-b{animation:none}}
   @media(max-width:900px){.side{max-width:none}}
   @media(max-width:640px){
     h1{font-size:32px}
@@ -477,7 +502,12 @@
     .side{padding:10px}
 
     /* The song loses its frame, so its parts get the whole width. */
-    #result{padding:0;border:0;background:transparent;gap:10px!important}
+    #result,#openSkel{padding:0;border:0;background:transparent;gap:10px!important}
+    .sk-boxes{flex-wrap:wrap}
+    .sk-boxes>span{flex:1 1 40%;height:66px!important}
+    .sk-boxes>span:last-child{flex-basis:100%;height:44px!important}
+    .sk-lyr{height:56vh;min-height:220px}
+    .sk-stem{height:42px}
     .song{gap:8px}
     .song>div:first-child{flex:1 1 180px}
     .song .icon{display:none}
@@ -605,6 +635,14 @@
     </aside>
 
     <div class="main">
+      <section class="panel sk-panel hidden" id="openSkel" role="status" aria-live="polite" aria-label="Opening the song" style="gap:20px">
+        <div class="sk-row"><span class="sk-b" style="width:48px;height:48px;border-radius:12px"></span><span style="display:flex;flex-direction:column;gap:8px;flex:1"><span class="sk-b" style="width:55%;height:20px"></span><span class="sk-b" style="width:35%;height:12px"></span></span></div>
+        <div class="sk-boxes"><span class="sk-b" style="height:118px;border-radius:14px"></span><span class="sk-b" style="height:118px;border-radius:14px"></span><span class="sk-b" style="height:118px;border-radius:14px"></span></div>
+        <div class="sk-lyr"><span class="sk-b" style="width:30%;height:11px"></span><span class="sk-b" style="width:78%;height:20px"></span><span class="sk-b" style="width:64%;height:20px"></span><span class="sk-b" style="width:82%;height:20px"></span><span class="sk-b" style="width:52%;height:20px"></span><span class="sk-b" style="width:70%;height:20px"></span></div>
+        <div class="sk-row"><span class="sk-b" style="width:52px;height:52px;border-radius:50%;flex:none"></span><span class="sk-b" style="flex:1;height:8px"></span></div>
+        <div class="stems"><span class="sk-b sk-stem"></span><span class="sk-b sk-stem"></span><span class="sk-b sk-stem"></span><span class="sk-b sk-stem"></span><span class="sk-b sk-stem"></span><span class="sk-b sk-stem"></span></div>
+        <span class="sk-note" id="openNote">Opening the song…</span>
+      </section>
       <section class="panel hidden" id="result" style="gap:20px">
         <div class="song">
           <div>
@@ -715,6 +753,10 @@
     <aside class="ed-side hidden" id="edSide">
       <span class="lbl" id="edKeyName">CHORDS</span>
       <div class="ed-grid" id="edFamily"></div>
+      <div id="edSongBox" class="hidden" style="display:flex;flex-direction:column;gap:14px">
+        <span class="lbl">CHORDS IN THIS SONG</span>
+        <div class="ed-grid" id="edSong"></div>
+      </div>
       <details><summary>Other chords</summary><div class="ed-grid" id="edOther"></div></details>
       <input type="text" class="ed-type" id="edType" placeholder="Any chord, like Gsus4 or D/F#" aria-label="Type a chord, then Enter" autocomplete="off" spellcheck="false">
       <span class="lbl">SECTIONS</span>
@@ -1058,6 +1100,8 @@ async function saveMeta(meta) {
   if (meta.vm) pushSoon(meta);
 }
 let library = (await store('songs', 'readonly', s => s.getAll())).sort((a, b) => b.added - a.added);
+// True until the server has answered once; the library shows placeholder rows meanwhile.
+let listing = true;
 // Asks the browser not to clear the library when the disk runs low.
 navigator.storage?.persist?.();
 
@@ -1274,7 +1318,7 @@ async function refreshServer() {
   } catch (e) {
     server.up = false;
     console.warn('[stem-splitter] server songs not listed:', e.message);
-  } finally { refreshing = false; }
+  } finally { refreshing = false; listing = false; }
   renderLibrary();
   if (liveOn) liveList();
 }
@@ -1407,7 +1451,11 @@ function setSort(by) {
   renderLibrary();
   if (liveOn) liveList();
 }
+const SKELETON_ROW = '<div class="row sk" aria-hidden="true"><span class="open"><span class="ini sk-b"></span><span class="txt"><span class="sk-b" style="width:62%;height:13px"></span><span class="sk-b" style="width:38%;height:10px"></span></span></span></div>';
 function renderLibrary() {
+  // While a song opens, a placeholder takes the place of the player.
+  $('openSkel').classList.toggle('hidden', !opening);
+  $('result').classList.toggle('loading', !!opening);
   document.querySelectorAll('[data-sort]').forEach(b => b.setAttribute('aria-pressed', b.dataset.sort === sortBy));
   const q = $('libQ').value.trim().toLowerCase();
   const hit = x => !q || `${x.title} ${x.artist}`.toLowerCase().includes(q);
@@ -1431,6 +1479,8 @@ function renderLibrary() {
       <span class="txt"><span class="t1">${esc(j.title)}</span><span class="t2 bad">Couldn't split: ${esc(j.error)}</span></span></span>
       <button type="button" class="add" data-dismiss="${j.id}" aria-label="Remove ${esc(j.title)} from the list">${CROSS}</button></div>`));
   const total = library.length + queue.length;
+  if (listing) rows.push(...Array(library.length ? 2 : 4).fill(SKELETON_ROW));
+  $('songs').setAttribute('aria-busy', listing);
   $('songs').innerHTML = rows.join('') || `<p class="side-note" style="margin:8px">${total ? 'No songs match that search.' : SMALL.matches ? 'No songs yet. Split one on a computer and save it to the server.' : 'No songs yet. Paste a YouTube link to split your first one.'}</p>`;
   $('libCount').textContent = total;
   const bytes = library.reduce((a, m) => a + (m.remote ? 0 : m.bytes || 0), 0);
@@ -1451,7 +1501,11 @@ $('songs').onclick = e => {
   const open = e.target.closest('[data-open]'), more = e.target.closest('[data-menu]'), dismiss = e.target.closest('[data-dismiss]'), cancel = e.target.closest('[data-cancel]');
   if (cancel) abort(cancel.dataset.cancel);
   // On a narrow screen the player is below the list, so it is brought into view.
-  if (open) openSong(open.dataset.open).then(() => { if (SMALL.matches && current?.id === open.dataset.open) $('result').scrollIntoView({ behavior: 'smooth' }); });
+  if (open) {
+    const opened = openSong(open.dataset.open);
+    if (SMALL.matches && opening) $('openSkel').scrollIntoView({ behavior: 'smooth' });
+    opened.then(() => { if (SMALL.matches && current?.id === open.dataset.open) $('result').scrollIntoView({ behavior: 'smooth' }); });
+  }
   if (more) openMenu(more);
   if (dismiss) { failures.splice(failures.findIndex(j => j.id === dismiss.dataset.dismiss), 1); renderLibrary(); }
 };
@@ -3143,6 +3197,14 @@ function showSide() {
   const mine_ = family(), codes = new Set(mine_.map(chordCode));
   $('edKeyName').textContent = `CHORDS IN ${keyName().toUpperCase()}`;
   $('edFamily').innerHTML = mine_.map(button).join('');
+  // Every chord the lyrics already use, once each, in the order they come.
+  const used = new Map();
+  [...current.sheet.lines, ...current.sheet.sections.filter(x => x.chords)]
+    .flatMap(x => x.chords.map(c => ({ s: x.s, c: chordOnly(c) })))
+    .sort((a, b) => a.s - b.s)
+    .forEach(({ c }) => { if (c.root >= 0 && !used.has(chordCode(c))) used.set(chordCode(c), c); });
+  $('edSongBox').classList.toggle('hidden', !used.size);
+  $('edSong').innerHTML = [...used.values()].map(button).join('');
   $('edOther').innerHTML = allChords().filter(c => !codes.has(chordCode(c))).map(button).join('');
   $('edSecs').innerHTML = SECTIONS.map(x => `<button type="button" draggable="true" data-sec="${x}">${x}</button>`).join('');
 }
