@@ -7,6 +7,7 @@
         <link rel="icon" href="{{ asset('images/ic-icon.ico') }}" sizes="any">
 
         @include('partials.pwa-head')
+        @include('partials.old-browser')
 
         <title>{{ $title ?? 'ICVault' }}</title>
 
