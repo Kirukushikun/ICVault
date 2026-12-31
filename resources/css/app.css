@@ -214,3 +214,229 @@
     outline: 2px solid #fff;
     outline-offset: 2px;
 }
+
+/* =============================================================
+   Phones and small tablets.
+   Everything below lives inside a max-width query, so the desktop layout
+   is untouched. It is plain (unlayered) CSS on purpose: unlayered rules win
+   over Tailwind's utility layer, so one rule here can lift a size that
+   many views set with an arbitrary class like text-[11px].
+   ============================================================= */
+
+@media (max-width: 820px) {
+    /* The sidebar becomes a top bar that stays in reach while scrolling. */
+    .app-nav {
+        z-index: 40;
+        gap: 6px;
+        padding: calc(8px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
+        border-right: 0;
+        border-bottom: 1px solid var(--color-border);
+        background: rgb(10 10 13 / 0.88);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        scrollbar-width: none;
+        overscroll-behavior-x: contain;
+        /* Fades the right edge so it reads as "there is more this way". */
+        mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+        -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+    }
+
+    .app-nav::-webkit-scrollbar {
+        display: none;
+    }
+
+    .app-nav > a:first-child {
+        flex-shrink: 0;
+        margin-right: 4px;
+    }
+
+    .app-nav > div {
+        flex-shrink: 0;
+        align-items: center;
+    }
+
+    .app-nav .nav-item {
+        flex-shrink: 0;
+        white-space: nowrap;
+        min-height: 40px;
+        padding: 8px 12px;
+    }
+
+    /* The page sits clear of the notch in landscape. */
+    body {
+        padding-left: env(safe-area-inset-left);
+        padding-right: env(safe-area-inset-right);
+    }
+}
+
+@media (max-width: 640px) {
+    /* ---- Type: every small size moves up a step, so text holds up at arm's length. ---- */
+    [class~="text-[8.5px]"] { font-size: 9.5px; }
+    [class~="text-[9px]"] { font-size: 10px; }
+    [class~="text-[9.5px]"] { font-size: 10.5px; }
+    [class~="text-[10px]"] { font-size: 11px; }
+    [class~="text-[10.5px]"] { font-size: 11.5px; }
+    [class~="text-[11px]"] { font-size: 12px; }
+    [class~="text-[11.5px]"] { font-size: 12.5px; }
+    [class~="text-[12px]"],
+    [class~="text-xs"] { font-size: 13px; }
+    [class~="text-[12.5px]"] { font-size: 13.5px; }
+    [class~="text-[13px]"] { font-size: 14px; }
+    [class~="text-[13.5px]"] { font-size: 14.5px; }
+
+    /* Page titles a little smaller, so a greeting with a name fits on one or two lines. */
+    [class~="text-[28px]"] { font-size: 24px; line-height: 1.2; }
+
+    /* Wide letter-spacing on tiny uppercase labels reads as noise on a small screen. */
+    [class~="tracking-[0.25em]"],
+    [class~="tracking-[0.22em]"] { letter-spacing: 0.18em; }
+
+    /* Muted text is a touch brighter: phones are read in daylight. Set on the
+       theme variable, so hover and selected colours still take over from it. */
+    :root { --color-text-muted: rgba(255, 255, 255, 0.58); }
+
+    .nav-item { font-size: 13.5px; }
+
+    /* ---- Forms: 16px stops iOS Safari from zooming the page on focus. ---- */
+    input:not([type="checkbox"], [type="radio"], [type="color"], [type="range"], [type="file"]),
+    select,
+    textarea {
+        font-size: 16px !important;
+    }
+
+    /* ---- Cards breathe less, so content keeps its width. ---- */
+    .card[class*="p-[22px"],
+    .card[class*="p-[28px"] {
+        padding: 18px 16px;
+    }
+
+    /* ---- The shared modal: bigger buttons, and a full-width pair. ---- */
+    .v-modal > form,
+    .v-modal > .v-body {
+        padding: 20px 18px;
+    }
+
+    .v-modal h2 { font-size: 17px; }
+    .v-modal p { font-size: 14px; }
+
+    .v-acts > .v-btn {
+        flex: 1;
+        min-height: 44px;
+        font-size: 13px;
+    }
+
+    /* ---- Toast: off the home indicator, and wraps instead of running off-screen. ---- */
+    [x-on\:toast\.window] {
+        bottom: calc(20px + env(safe-area-inset-bottom));
+        max-width: calc(100vw - 32px);
+        text-align: center;
+    }
+
+    /* ---- Stack Vault ---- */
+    .stack-vault { font-size: 13.5px; }
+    .stack-vault .sv-badges li { font-size: 12.5px; }
+    .stack-vault .sv-files button { padding: 11px 12px; font-size: 13.5px; }
+    .stack-vault .sv-files small { font-size: 11.5px; }
+    .stack-vault .sv-btn { min-height: 38px; font-size: 12.5px; }
+    .stack-vault .sv-ico { width: 38px; height: 38px; }
+    .stack-vault .sv-seg button { min-height: 36px; font-size: 12.5px; }
+    .stack-vault .sv-bar { padding: 10px 12px 10px 14px; }
+    .stack-vault .sv-md { padding: 10px 16px 22px; font-size: 14.5px; }
+    .stack-vault .sv-md code { font-size: 12.5px; }
+    .stack-vault .sv-raw { padding: 14px 16px; font-size: 12.5px; }
+    .stack-vault .sv-edit { padding: 14px 14px 16px; }
+    .stack-vault .sv-edit textarea { min-height: 55vh; }
+    /* The change marks sit behind the textarea and must wrap exactly as it does (it is 16px here, see Forms). */
+    .stack-vault .sv-marks { font-size: 16px; }
+    .stack-vault .sv-hint { font-size: 12.5px; }
+    .stack-vault .sv-copy p { font-size: 14px; }
+    .stack-vault .sv-steps a { font-size: 15px; }
+    .stack-vault .sv-dialog { padding: 20px 18px; }
+    .stack-vault .sv-acts > .sv-btn { flex: 1; min-height: 44px; }
+}
+
+@media (max-width: 480px) {
+    /* Stack Vault journey: the drawing goes above its text instead of squeezing it. */
+    .stack-vault .sv-stage,
+    .stack-vault .sv-stage.is-right,
+    .stack-vault .sv-head {
+        flex-direction: column;
+        align-items: flex-start;
+        text-align: left;
+    }
+
+    .stack-vault .sv-stage .sv-art { width: 56%; }
+    .stack-vault .sv-head .sv-art { width: 44%; }
+    .stack-vault .sv-stage.is-right .sv-art { align-self: flex-end; }
+    .stack-vault .sv-stage.is-right p,
+    .stack-vault .sv-stage.is-right .sv-badges { margin-left: 0; justify-content: flex-start; }
+    .stack-vault .sv-copy p,
+    .stack-vault .sv-badges { max-width: none; }
+}
+
+/* ---- Concept Vault guides (canvas layout) ---- */
+@media (max-width: 820px) {
+    /* The platform bar above a guide or Lab project clears the notch. */
+    .canvas-bar {
+        padding-top: calc(12px + env(safe-area-inset-top));
+        padding-left: max(16px, env(safe-area-inset-left));
+        padding-right: max(16px, env(safe-area-inset-right));
+    }
+}
+
+@media (max-width: 600px) {
+    /* The step list turns into one sideways strip, so the picture it drives sits right below it
+       instead of a long scroll away. app.js keeps the current step in view. */
+    .visualizer-guide .grid > [role="tablist"] {
+        flex-direction: row;
+        gap: 8px;
+        margin: 0 calc(-1 * clamp(16px, 3vw, 40px));
+        padding: 2px clamp(16px, 3vw, 40px) 10px;
+        overflow-x: auto;
+        scroll-snap-type: x proximity;
+        scroll-padding-inline: 16px;
+        scrollbar-width: none;
+        overscroll-behavior-x: contain;
+    }
+
+    .visualizer-guide .grid > [role="tablist"]::-webkit-scrollbar {
+        display: none;
+    }
+
+    .visualizer-guide .grid > [role="tablist"] > * {
+        flex: 0 0 auto;
+        width: auto;
+        max-width: 78vw;
+        scroll-snap-align: start;
+        padding: 10px 14px;
+        gap: 10px;
+    }
+
+    .visualizer-guide .grid > [role="tablist"] > * {
+        overflow: hidden;
+    }
+
+    .visualizer-guide .grid > [role="tablist"] > * > * {
+        white-space: nowrap;
+        min-width: 0;
+    }
+
+    .visualizer-guide .grid > [role="tablist"] > * > * > * {
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .visualizer-guide .grid { gap: 14px; }
+    .visualizer-guide .masthead { gap: 12px; }
+    .visualizer-guide .glyph { width: 44px; height: 44px; }
+    .visualizer-guide .rule { margin: 16px 0 18px; }
+
+    /* Long commands wrap inside the terminal instead of widening the page. */
+    .visualizer-guide .term-line,
+    .visualizer-guide .cmd-code {
+        font-size: 14px;
+        overflow-wrap: anywhere;
+    }
+
+    .visualizer-guide .explain { padding: 14px; }
+}

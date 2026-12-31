@@ -244,6 +244,42 @@ document.addEventListener('livewire:init', () => {
     });
 });
 
+/* ---------- phone: keep the chosen item in sight in sideways strips ----------
+   On a phone the sidebar and a guide's step list become one row that scrolls
+   sideways (see app.css). Without this, the open page's link or the current
+   step can sit off to the right where nobody sees it. Only the strip scrolls,
+   never the page, and only while the strip actually overflows. */
+
+const phone = window.matchMedia('(max-width: 820px)');
+
+function revealInStrip(strip, item) {
+    if (!strip || !item || strip.scrollWidth <= strip.clientWidth) return;
+    const box = strip.getBoundingClientRect();
+    const at = item.getBoundingClientRect();
+    if (at.left < box.left || at.right > box.right) {
+        strip.scrollBy({ left: at.left - box.left - 24, behavior: 'smooth' });
+    }
+}
+
+function revealCurrentNav() {
+    if (!phone.matches) return;
+    const strip = document.querySelector('[data-app-nav]');
+    revealInStrip(strip, strip?.querySelector('.nav-item.active') ?? strip?.querySelector('.nav-item.bg-white\\/5'));
+}
+
+function watchGuideSteps() {
+    document.querySelectorAll('.visualizer-guide .grid > [role="tablist"]').forEach((strip) => {
+        if (strip.__stepWatch) return;
+        strip.__stepWatch = new MutationObserver(() => {
+            if (phone.matches) revealInStrip(strip, strip.querySelector('.active'));
+        });
+        strip.__stepWatch.observe(strip, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+    });
+}
+
+document.addEventListener('DOMContentLoaded', () => { revealCurrentNav(); watchGuideSteps(); });
+document.addEventListener('livewire:navigated', revealCurrentNav);
+
 /* ---------- service worker ---------- */
 
 if ('serviceWorker' in navigator) {

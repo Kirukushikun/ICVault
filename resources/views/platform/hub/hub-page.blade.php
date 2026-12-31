@@ -62,10 +62,10 @@
     @else
         <div class="flex flex-col gap-2">
             @foreach ($activity as $item)
-                <div class="card flex items-center gap-3 px-4 py-3">
+                <div class="card flex items-center gap-3 px-4 py-3 max-[560px]:flex-wrap max-[560px]:gap-y-1.5">
                     <span class="w-[7px] h-[7px] rounded-full shrink-0" style="background: {{ $item->tool->accent }}"></span>
-                    <span class="text-[12px] flex-1">{{ $item->text }}</span>
-                    <span class="text-[9px] font-bold tracking-[0.08em] uppercase px-2 py-[2px] rounded-full text-text-muted border border-border shrink-0">
+                    <span class="text-[12px] flex-1 min-w-0 max-[560px]:basis-[calc(100%-19px)]">{{ $item->text }}</span>
+                    <span class="text-[9px] font-bold tracking-[0.08em] uppercase px-2 py-[2px] rounded-full text-text-muted border border-border shrink-0 max-[560px]:ml-[19px]">
                         {{ $item->tool->name }}
                     </span>
                     <span class="text-[10.5px] text-text-muted shrink-0">{{ $item->at->diffForHumans() }}</span>

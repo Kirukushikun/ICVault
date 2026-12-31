@@ -949,6 +949,17 @@
       font-size: 10px; color: var(--text2);
     }
     .legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+    /* Phones: the cards fit the screen instead of forcing a sideways scroll. */
+    @media (max-width: 600px) {
+      body { padding: 28px 16px calc(40px + env(safe-area-inset-bottom)); }
+      header { margin-bottom: 32px; }
+      .site-title { font-size: 44px; }
+      .site-sub { font-size: 11.5px; letter-spacing: 2px; }
+      .grid { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+      .card-label { font-size: 11px; }
+      .card-name { font-size: 14.5px; line-height: 1.35; }
+    }
   </style>
 </head>
 <body>

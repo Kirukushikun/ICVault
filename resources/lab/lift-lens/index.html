@@ -89,7 +89,7 @@
     align-items:flex-start;
   }
   @media (max-width:860px){
-    main{ flex-direction:column; }
+    main{ flex-direction:column; align-items:stretch; }
   }
 
   .stage{
@@ -342,6 +342,17 @@
 
   #fileInput{ display:none; }
   .sr-only{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); }
+
+  /* Phones: less frame around the image, and the footer wraps instead of overflowing. */
+  @media (max-width:600px){
+    body{ padding:20px 14px calc(40px + env(safe-area-inset-bottom)); }
+    .stage-foot{ flex-wrap:wrap; font-size:12px; }
+    .panel{ padding:16px 14px; }
+    #dropZone{ padding:22px 16px; }
+    #dropZone strong{ font-size:16px; }
+    #dropZone small{ font-size:13.5px; }
+    .btn{ min-height:44px; font-size:14px; }
+  }
 </style>
 </head>
 <body>

@@ -15,7 +15,7 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
     <head>
         <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 
         <link rel="icon" href="{{ asset('images/ic-icon.ico') }}" sizes="any">
 
@@ -30,7 +30,7 @@
         @livewireStyles
     </head>
     <body class="min-h-screen">
-        <header class="sticky top-0 z-50 flex items-center gap-3 px-5 py-3
+        <header class="canvas-bar sticky top-0 z-50 flex items-center gap-3 px-5 py-3
                        bg-bg-secondary/85 backdrop-blur-md border-b border-border">
             <a href="{{ route('hub') }}" class="flex items-center gap-2 no-underline text-white shrink-0">
                 <img src="{{ asset('images/ic-logo.png') }}" alt="" class="w-6 h-6 object-contain" />

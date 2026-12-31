@@ -3,16 +3,16 @@
     <div class="mb-10">
         <div class="flex items-center gap-3.5 text-[9.5px] font-bold tracking-[0.22em] uppercase text-white/28 mb-5.5 after:content-[''] after:flex-1 after:h-px after:bg-border">Danger Zone</div>
 
-        <div class="flex items-center gap-4 py-3.5 border-b border-white/5">
-            <div class="flex-1">
+        <div class="flex items-center gap-4 py-3.5 border-b border-white/5 max-[560px]:flex-wrap max-[560px]:gap-3">
+            <div class="flex-1 max-[560px]:basis-full">
                 <div class="text-[13.5px] font-medium">Reset Streak</div>
                 <div class="text-[11px] text-text-muted">Set your current streak back to zero. This can't be undone.</div>
             </div>
             <button wire:click="resetStreak" wire:confirm="Reset your current streak to zero?" class="shrink-0 text-[11px] font-bold tracking-[0.09em] uppercase px-4 py-2 rounded-lg border-[1.5px] border-red/30 bg-red/8 text-red/75 hover:border-red/65 hover:bg-red/18 hover:text-[#ec5c86] transition-colors">Reset Streak</button>
         </div>
         <div class="flex flex-col gap-0 py-3.5 border-b border-white/5">
-            <div class="flex items-center gap-4">
-                <div class="flex-1">
+            <div class="flex items-center gap-4 max-[560px]:flex-wrap max-[560px]:gap-3">
+                <div class="flex-1 max-[560px]:basis-full">
                     <div class="text-[13.5px] font-medium">Clear Progress Data</div>
                     <div class="text-[11px] text-text-muted">Wipe all mastery scores and session history across every category — {{ $attemptCount }} attempt(s) across {{ $sessionCount }} session(s).</div>
                 </div>
@@ -36,8 +36,8 @@
             @endif
         </div>
         <div class="flex flex-col gap-0 py-3.5">
-            <div class="flex items-center gap-4">
-                <div class="flex-1">
+            <div class="flex items-center gap-4 max-[560px]:flex-wrap max-[560px]:gap-3">
+                <div class="flex-1 max-[560px]:basis-full">
                     <div class="text-[13.5px] font-medium">Delete All Questions</div>
                     <div class="text-[11px] text-text-muted">Remove every card from the question pool — {{ $questionCount }} question(s). Your vault will be empty.</div>
                 </div>

@@ -164,6 +164,23 @@
   .lb-list{max-height:230px;min-height:0}
   .lb-ribbons{right:16px}
 }
+/* phones: a narrower case and larger things to tap */
+@media(max-width:640px){
+  .lb-case{margin:14px 4px 22px;padding:12px 10px 0}
+  .lb-case::before{margin:-12px -23px 12px}
+  .lb-list button{padding:12px;font-size:14px}
+  .lb-list i{font-size:11.5px}
+  .lb-q{font-size:18px}
+  .lb-options li,.lb-answer,.lb-why{font-size:14.5px}
+  .lb-meta{font-size:12px}
+  .lb-label{font-size:11px}
+  .lb-ribbons{right:12px;gap:5px}
+  .lb-ribbons button{padding:0 9px 9px;font-size:11.5px}
+  .lb-foot{flex-wrap:wrap}
+  .lb-foot .turn{font-size:12.5px}
+  .lb-foot .turn button{width:42px;height:42px;font-size:17px}
+  .lb-all{font-size:14px;padding:8px 0}
+}
 </style>
 @endverbatim
 

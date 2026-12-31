@@ -17,21 +17,21 @@
     </div>
 
     <div class="flex flex-col">
-        <div class="flex items-center gap-4 py-3.5 border-b border-white/5">
+        <div class="flex items-center gap-4 py-3.5 max-[420px]:flex-col max-[420px]:items-stretch max-[420px]:gap-1.5 border-b border-white/5">
             <div class="w-[90px] shrink-0 text-[10px] font-bold tracking-[0.16em] uppercase text-text-muted">Name</div>
             <input type="text" wire:model="name" @disabled(! $editing)
                    class="flex-1 bg-transparent border-b py-1 text-[13px] focus:outline-none {{ $editing ? 'border-white/12 focus:border-red' : 'border-transparent opacity-50' }}" />
         </div>
-        @error('name') <div class="text-[11px] text-[#ec5c86] mt-1 ml-[106px]">{{ $message }}</div> @enderror
+        @error('name') <div class="text-[11px] text-[#ec5c86] mt-1 ml-[106px] max-[420px]:ml-0">{{ $message }}</div> @enderror
 
-        <div class="flex items-center gap-4 py-3.5 border-b border-white/5">
+        <div class="flex items-center gap-4 py-3.5 max-[420px]:flex-col max-[420px]:items-stretch max-[420px]:gap-1.5 border-b border-white/5">
             <div class="w-[90px] shrink-0 text-[10px] font-bold tracking-[0.16em] uppercase text-text-muted">Email</div>
             <input type="email" wire:model="email" @disabled(! $editing)
                    class="flex-1 bg-transparent border-b py-1 text-[13px] focus:outline-none {{ $editing ? 'border-white/12 focus:border-red' : 'border-transparent opacity-50' }}" />
         </div>
-        @error('email') <div class="text-[11px] text-[#ec5c86] mt-1 ml-[106px]">{{ $message }}</div> @enderror
+        @error('email') <div class="text-[11px] text-[#ec5c86] mt-1 ml-[106px] max-[420px]:ml-0">{{ $message }}</div> @enderror
 
-        <div class="flex items-center gap-4 py-3.5">
+        <div class="flex items-center gap-4 py-3.5 max-[420px]:flex-col max-[420px]:items-stretch max-[420px]:gap-1.5">
             <div class="w-[90px] shrink-0 text-[10px] font-bold tracking-[0.16em] uppercase text-text-muted">Password</div>
             <div class="flex-1 relative">
                 <input :type="passVisible ? 'text' : 'password'" wire:model="password" @disabled(! $editing)
@@ -48,7 +48,7 @@
                 @endif
             </div>
         </div>
-        @error('password') <div class="text-[11px] text-[#ec5c86] mt-1 ml-[106px]">{{ $message }}</div> @enderror
+        @error('password') <div class="text-[11px] text-[#ec5c86] mt-1 ml-[106px] max-[420px]:ml-0">{{ $message }}</div> @enderror
     </div>
 
     @if ($editing)

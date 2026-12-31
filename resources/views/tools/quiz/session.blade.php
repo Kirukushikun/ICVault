@@ -33,7 +33,7 @@
                 </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-3.5 mb-7">
+            <div class="grid grid-cols-2 max-[560px]:grid-cols-1 gap-3.5 mb-7">
                 @foreach ($modeOptions as $option)
                     <div wire:click="selectMode('{{ $option['mode'] }}')"
                          class="p-[24px_22px] rounded-2xl border-[1.5px] bg-card-bg cursor-pointer transition-all relative overflow-hidden {{ $mode === $option['mode'] ? 'border-red shadow-[0_8px_28px_rgba(195,7,63,0.18)] -translate-y-1' : 'border-border hover:border-red/35 hover:-translate-y-0.5' }}">
@@ -55,7 +55,7 @@
 
             <div class="flex justify-end">
                 <button wire:click="start"
-                        class="px-8 py-3.5 rounded-xl text-white text-[13px] font-bold tracking-[0.08em] uppercase transition-all {{ $mode ? 'opacity-100 hover:-translate-y-0.5' : 'opacity-35 pointer-events-none' }}"
+                        class="max-[560px]:w-full px-8 py-3.5 rounded-xl text-white text-[13px] font-bold tracking-[0.08em] uppercase transition-all {{ $mode ? 'opacity-100 hover:-translate-y-0.5' : 'opacity-35 pointer-events-none' }}"
                         style="background:linear-gradient(90deg,var(--color-red-dim),var(--color-red))">
                     Start Session →
                 </button>
@@ -66,9 +66,9 @@
             <div class="mb-5">
                 <div class="text-[10px] font-semibold tracking-[0.25em] uppercase text-red mb-1.5">Session</div>
                 <div class="font-display text-[28px] font-bold tracking-wide">Daily Quiz</div>
-                <div class="text-[12.5px] text-text-muted mt-1.5 font-light flex items-center gap-2.5">
+                <div class="text-[12.5px] text-text-muted mt-1.5 font-light flex flex-wrap items-center gap-x-2.5 gap-y-1">
                     <span>{{ $modeLabel }}@if ($filterLabel) · {{ $filterLabel }}@endif</span>
-                    <button wire:click="exit" class="text-[10px] text-text-muted underline tracking-[0.06em]">← Change setup</button>
+                    <button wire:click="exit" class="text-[10px] text-text-muted underline tracking-[0.06em] max-[640px]:py-1.5">← Change setup</button>
                 </div>
             </div>
 
@@ -144,7 +144,7 @@
                                 </div>
                             @else
                                 <div class="px-4 py-2.5 text-[10px] font-bold tracking-[0.16em] uppercase bg-white/4 text-text-muted border-b border-border">◆ Reference Answer</div>
-                                <div class="p-[14px_18px] font-mono text-[12.5px] leading-[1.7] bg-[#0e0e10] text-white/85 whitespace-pre">{{ $current['answer'] }}</div>
+                                <div class="p-[14px_18px] font-mono text-[12.5px] leading-[1.7] bg-[#0e0e10] text-white/85 whitespace-pre overflow-x-auto">{{ $current['answer'] }}</div>
                                 <div class="p-3.5 text-[13px] leading-[1.55] text-white/82 bg-white/2 [&_code]:font-mono [&_code]:text-[11.5px] [&_code]:bg-white/8 [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:rounded">{!! $current['explanation'] !!}</div>
                             @endif
                         </div>
@@ -154,14 +154,14 @@
                 <div class="card p-6 text-text-muted text-sm text-center">No questions in this mode yet.</div>
             @endif
 
-            <div class="flex justify-between items-center">
-                <button wire:click="skip" class="px-[22px] py-2.5 rounded-[10px] text-xs font-semibold tracking-[0.05em] uppercase border-[1.5px] border-border text-text-muted hover:border-white/25 hover:text-white transition-all">Skip</button>
+            <div class="flex justify-between items-center gap-3">
+                <button wire:click="skip" class="px-[22px] py-2.5 max-[640px]:py-3.5 rounded-[10px] text-xs font-semibold tracking-[0.05em] uppercase border-[1.5px] border-border text-text-muted hover:border-white/25 hover:text-white transition-all">Skip</button>
                 @if ($revealed)
-                    <button wire:click="next" class="px-[22px] py-2.5 rounded-[10px] text-white text-xs font-semibold tracking-[0.05em] uppercase transition-all hover:-translate-y-0.5" style="background:linear-gradient(90deg,var(--color-red-dim),var(--color-red))">Next Question →</button>
+                    <button wire:click="next" class="px-[22px] py-2.5 max-[640px]:py-3.5 rounded-[10px] text-white text-xs font-semibold tracking-[0.05em] uppercase transition-all hover:-translate-y-0.5" style="background:linear-gradient(90deg,var(--color-red-dim),var(--color-red))">Next Question →</button>
                 @elseif ($answered)
-                    <button wire:click="reveal" class="px-[22px] py-2.5 rounded-[10px] text-white text-xs font-semibold tracking-[0.05em] uppercase transition-all hover:-translate-y-0.5" style="background:linear-gradient(90deg,var(--color-red-dim),var(--color-red))">Reveal Answer</button>
+                    <button wire:click="reveal" class="px-[22px] py-2.5 max-[640px]:py-3.5 rounded-[10px] text-white text-xs font-semibold tracking-[0.05em] uppercase transition-all hover:-translate-y-0.5" style="background:linear-gradient(90deg,var(--color-red-dim),var(--color-red))">Reveal Answer</button>
                 @else
-                    <button wire:click="submit" class="px-[22px] py-2.5 rounded-[10px] text-white text-xs font-semibold tracking-[0.05em] uppercase transition-all hover:-translate-y-0.5" style="background:linear-gradient(90deg,var(--color-red-dim),var(--color-red))">Submit Answer</button>
+                    <button wire:click="submit" class="px-[22px] py-2.5 max-[640px]:py-3.5 rounded-[10px] text-white text-xs font-semibold tracking-[0.05em] uppercase transition-all hover:-translate-y-0.5" style="background:linear-gradient(90deg,var(--color-red-dim),var(--color-red))">Submit Answer</button>
                 @endif
             </div>
         </div>

@@ -5,7 +5,7 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
     <head>
         <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 
         <link rel="icon" href="{{ asset('images/ic-icon.ico') }}" sizes="any">
 
@@ -20,13 +20,14 @@
         @livewireStyles
     </head>
     <body class="min-h-screen flex max-[820px]:flex-col text-white">
-        <div class="w-[240px] shrink-0 bg-bg-secondary border-r border-border flex flex-col p-[26px_16px] gap-6 sticky top-0 h-screen
-                    max-[820px]:w-full max-[820px]:h-auto max-[820px]:flex-row max-[820px]:items-center max-[820px]:static max-[820px]:overflow-x-auto">
+        <div data-app-nav
+             class="app-nav w-[240px] shrink-0 bg-bg-secondary border-r border-border flex flex-col p-[26px_16px] gap-6 sticky top-0 h-screen
+                    max-[820px]:w-full max-[820px]:h-auto max-[820px]:flex-row max-[820px]:items-center max-[820px]:overflow-x-auto">
             <a href="{{ route('hub') }}" wire:navigate class="flex items-center gap-2.5 px-2 no-underline text-white">
                 <img src="{{ asset('images/ic-logo.png') }}" alt="" class="w-7 h-7 object-contain shrink-0" />
                 <div class="flex flex-col gap-0.5">
                     <div class="font-display text-xl font-bold tracking-wide leading-none">IC<span class="text-red">Vault</span></div>
-                    <div class="text-[9.5px] tracking-[0.14em] uppercase text-text-muted">Personal Platform</div>
+                    <div class="text-[9.5px] tracking-[0.14em] uppercase text-text-muted max-[820px]:hidden">Personal Platform</div>
                 </div>
             </a>
 
@@ -78,11 +79,11 @@
                 </a>
             </div>
 
-            <div class="mt-auto pt-3 px-2 border-t border-border max-[820px]:hidden">
-                <div class="text-[10px] text-white/20 tracking-[0.08em] mb-2">ICVault</div>
+            <div class="mt-auto pt-3 px-2 border-t border-border max-[820px]:mt-0 max-[820px]:pt-0 max-[820px]:pl-3 max-[820px]:border-t-0 max-[820px]:border-l max-[820px]:shrink-0">
+                <div class="text-[10px] text-white/20 tracking-[0.08em] mb-2 max-[820px]:hidden">ICVault</div>
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
-                    <button type="submit" class="text-[10px] text-text-muted hover:text-white tracking-[0.08em] uppercase">Log Out</button>
+                    <button type="submit" class="text-[10px] text-text-muted hover:text-white tracking-[0.08em] uppercase max-[820px]:whitespace-nowrap max-[820px]:py-2">Log Out</button>
                 </form>
             </div>
         </div>

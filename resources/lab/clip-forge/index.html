@@ -193,6 +193,28 @@
 
   .status{ font-size:12.5px; color:var(--text-dim); margin-top:12px; min-height:16px; }
   .sr-only{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); }
+
+  /* Phones: less frame around the work, larger handles and buttons for thumbs. */
+  @media (max-width:600px){
+    body{ padding:20px 14px calc(40px + env(safe-area-inset-bottom)); }
+    header h1{ font-size:28px; }
+    .card{ padding:14px; }
+    #dropZone{ padding:40px 18px; }
+    #dropZone strong{ font-size:16px; }
+    #dropZone small{ font-size:13.5px; }
+    .timeline{ height:72px; }
+    .handle{ width:32px; margin-left:-16px; }
+    .handle::after{ width:6px; height:32px; }
+    .ticks{ font-size:11.5px; }
+    .tl-label{ font-size:12px; }
+    .metrics{ gap:8px; }
+    .metric{ padding:10px; }
+    .metric label{ font-size:11px; letter-spacing:0.04em; }
+    .metric input{ flex:1; min-width:0; width:auto; font-size:18px; }
+    .metric span.fixed{ font-size:18px; }
+    .actions .btn{ flex:1 1 calc(50% - 5px); min-height:46px; font-size:14.5px; }
+    .status{ font-size:13.5px; }
+  }
 </style>
 </head>
 <body>
