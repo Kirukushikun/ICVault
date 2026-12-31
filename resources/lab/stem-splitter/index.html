@@ -1179,65 +1179,67 @@ const saveSet = () => localStorage.setItem(SET_KEY, JSON.stringify(setlist));
 
 /* Opus: about 1/10 the size of plain audio, and decoded again on open. WebCodecs decodes it where
    the browser has an Opus decoder; where it doesn't (iPhones before iOS 26, older Safari) a small
-   WebAssembly decoder does the same job, loaded the first time it's needed. */
+   WebAssembly decoder does the same job, loaded the first time it's needed. Either way each track
+   is decoded straight into the buffer that plays, with no second copy, because a decoded song is
+   big: six stems of a 6-minute song are about 830 MB. */
 const OPUS_WASM = 'https://cdn.jsdelivr.net/npm/opus-decoder@0.7.12/+esm';
-// Phones and tablets give a tab far less memory than a PC, and a decoded song is big (six stems of
-// a 6-minute song are about 830 MB at full rate). There every stem is decoded at 24 kHz, half the
-// memory: still clear for practising, with a little less shimmer on the cymbals.
-const LEAN = /iPhone|iPad|iPod|Android/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) || (navigator.deviceMemory ?? 8) <= 4;
 let webCodecsOpus = null, opusWasm = null;
 const hasWebCodecsOpus = config => (webCodecsOpus ??= typeof AudioDecoder === 'undefined' ? Promise.resolve(false)
   : AudioDecoder.isConfigSupported(config).then(r => !!r.supported, () => false));
 async function unpack(track) {
-  if (!LEAN && await hasWebCodecsOpus(track.config)) {
+  if (await hasWebCodecsOpus(track.config)) {
     try { return await unpackWebCodecs(track); } catch (e) { console.warn('[stem-splitter] WebCodecs could not decode, using the built-in decoder:', e); }
   }
-  return unpackWasm(track, LEAN ? 24000 : 48000);
+  return unpackWasm(track);
 }
-async function unpackWasm(track, rate) {
+// The splitter's packets are 20 ms each, so a track's buffer is sized from its packet count. What
+// the encoder's delay leaves unfilled at the end is a few milliseconds of silence, not worth a copy.
+const RIGHT_SIZE = (track, rate) => ac.createBuffer(2, Math.max(1, Math.ceil(track.sizes.length * rate / 50)), rate);
+// Writes decoded audio into a track's buffer, making it longer in the rare case it doesn't fit.
+function put(buffer, at, channels, n) {
+  if (at + n > buffer.length) {
+    const to = ac.createBuffer(2, Math.ceil((at + n) * 1.25), buffer.sampleRate);
+    for (let c = 0; c < 2; c++) to.copyToChannel(buffer.getChannelData(c).subarray(0, at), c);
+    buffer = to;
+  }
+  for (let c = 0; c < 2; c++) buffer.copyToChannel(channels[Math.min(c, channels.length - 1)], c, at);
+  return buffer;
+}
+async function unpackWasm(track) {
   if (typeof WebAssembly === 'undefined') throw new Error("This browser can't play the tracks (no Opus support).");
   const { OpusDecoder } = await (opusWasm ??= import(OPUS_WASM).catch(() => { opusWasm = null; throw new Error("Couldn't load the audio decoder. Check the connection and try again."); }));
   // The encoder's delay, from the Opus header, is cut like WebCodecs cuts it, so times match on every device.
   const head = track.config.description, preSkip = head?.length >= 12 ? head[10] | (head[11] << 8) : 0;
-  // The header counts it at 48 kHz; the decoder counts in its own output rate.
-  const dec = new OpusDecoder({ channels: 2, preSkip: Math.round(preSkip * rate / 48000), sampleRate: rate });
+  const dec = new OpusDecoder({ channels: 2, preSkip });
   await dec.ready;
-  // Decoded straight into the buffer that plays, with no second copy: the splitter's packets are
-  // 20 ms each, so the buffer is sized from the packet count. What the encoder's delay leaves
-  // unfilled at the end is a few milliseconds of silence, which isn't worth a copy to cut.
-  let buffer = ac.createBuffer(2, Math.max(1, Math.ceil(track.sizes.length * rate / 50)), rate), frames = 0;
+  let buffer = RIGHT_SIZE(track, 48000), frames = 0;
   try {
     // Ten seconds at a time, so the page keeps answering on a phone.
     for (let i = 0, at = 0; i < track.sizes.length; i += 500) {
       const batch = [];
       for (const size of track.sizes.subarray(i, i + 500)) { batch.push(track.bytes.subarray(at, at + size)); at += size; }
       const { channelData, samplesDecoded } = dec.decodeFrames(batch);
-      if (frames + samplesDecoded > buffer.length) buffer = grown(buffer, frames, Math.ceil((frames + samplesDecoded) * 1.25));
-      for (let c = 0; c < 2; c++) buffer.copyToChannel(channelData[Math.min(c, channelData.length - 1)].subarray(0, samplesDecoded), c, frames);
+      buffer = put(buffer, frames, channelData.map(d => d.subarray(0, samplesDecoded)), samplesDecoded);
       frames += samplesDecoded;
       await new Promise(ok => setTimeout(ok, 0));
     }
   } finally { dec.free(); }
   return buffer;
 }
-// A buffer of a new length holding the first `keep` frames of another.
-function grown(from, keep, length) {
-  const to = ac.createBuffer(from.numberOfChannels, length, from.sampleRate);
-  for (let c = 0; c < from.numberOfChannels; c++) to.copyToChannel(from.getChannelData(c).subarray(0, keep), c);
-  return to;
-}
 async function unpackWebCodecs(track) {
-  const chans = [[], []];
-  let frames = 0, rate = track.config.sampleRate, failed = null;
+  let buffer = null, frames = 0, failed = null;
   const dec = new AudioDecoder({
     output: a => {
-      rate = a.sampleRate;
-      for (let c = 0; c < 2; c++) {
-        const f = new Float32Array(a.numberOfFrames);
-        a.copyTo(f, { planeIndex: Math.min(c, a.numberOfChannels - 1), format: 'f32-planar' });
-        chans[c].push(f);
-      }
-      frames += a.numberOfFrames; a.close();
+      try {
+        buffer ??= RIGHT_SIZE(track, a.sampleRate);
+        const channels = Array.from({ length: Math.min(2, a.numberOfChannels) }, (_, c) => {
+          const f = new Float32Array(a.numberOfFrames);
+          a.copyTo(f, { planeIndex: c, format: 'f32-planar' });
+          return f;
+        });
+        buffer = put(buffer, frames, channels, a.numberOfFrames);
+        frames += a.numberOfFrames;
+      } catch (e) { failed = e; } finally { a.close(); }
     },
     error: e => { failed = e; },
   });
@@ -1250,10 +1252,24 @@ async function unpackWebCodecs(track) {
   }
   await dec.flush(); dec.close();
   if (failed) throw failed;
-  const buffer = ac.createBuffer(2, Math.max(1, frames), rate);
-  for (let c = 0; c < 2; c++) for (let i = 0, o = 0; i < chans[c].length; o += chans[c][i].length, i++) buffer.copyToChannel(chans[c][i], c, o);
-  return buffer;
+  return buffer ?? ac.createBuffer(2, 1, track.config.sampleRate || 48000);
 }
+
+/* ---------- songs too big for this device ---------- */
+// Phones and tablets give a page far less memory than a PC, and when a song doesn't fit the browser
+// reloads the page. The song that is opening is noted first, so after such a reload it is marked in
+// the library, and so is every song at least as big, until one that big opens after all.
+const LEAN = /iPhone|iPad|iPod|Android/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) || (navigator.deviceMemory ?? 8) <= 4;
+const BIG_KEY = 'stem-splitter-too-big';
+const big = (() => { try { return JSON.parse(localStorage.getItem(BIG_KEY)) || {}; } catch { return {}; } })();
+function saveBig() { localStorage.setItem(BIG_KEY, JSON.stringify(big)); }
+// What a song needs in memory, in track-seconds: every stem, and the rhythm part if it has one.
+const needOf = m => m.seconds * ((Object.keys(m.bars || {}).length || 6) + (m.rhythm ? 1 : 0));
+if (big.opening) { big.limit = Math.min(big.limit ?? Infinity, big.opening.need); delete big.opening; saveBig(); }
+const tooBig = m => LEAN && big.limit != null && needOf(m) >= big.limit;
+let warnedBig = null;
+// A song's line under its title in the lists: who it's by and how long, or that it's too long here.
+const songSub = m => (tooBig(m) ? ['Too long for this device', fmt(m.seconds)] : [m.artist, fmt(m.seconds)]).filter(Boolean).join(' · ');
 
 /* ---------- songs saved on the server ---------- */
 // Splitting stays in the browser; the server only keeps finished songs, so they open on any
@@ -1585,7 +1601,7 @@ function renderLibrary() {
     const inSet = setlist.ids.includes(m.id), [bg, ink] = TINTS[library.indexOf(m) % TINTS.length];
     return `<div class="row${current?.id === m.id ? ' cur' : ''}" data-id="${m.id}">
       <button type="button" class="open" data-open="${m.id}"><span class="ini" style="background:${bg};color:${ink}">${esc(initials(m.title))}</span>
-        <span class="txt"><span class="t1">${esc(m.title)}</span><span class="t2">${busy.has(m.id) ? esc(busy.get(m.id)) : opening === m.id ? 'Opening…' : esc([m.artist, fmt(m.seconds)].filter(Boolean).join(' · '))}</span></span></button>
+        <span class="txt"><span class="t1">${esc(m.title)}</span><span class="t2${tooBig(m) && !busy.has(m.id) && opening !== m.id ? ' bad' : ''}">${busy.has(m.id) ? esc(busy.get(m.id)) : opening === m.id ? 'Opening…' : esc(songSub(m))}</span></span></button>
       ${inSet ? `<span class="insets" title="In your setlist" aria-label="In your setlist"><svg class="ti" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 5H3"/><path d="M11 12H3"/><path d="M11 19H3"/><path d="M21 16V5"/><circle cx="18" cy="16" r="3"/></svg></span>` : ''}
       ${m.vm ? `<span class="insets srv" role="img" title="${m.remote ? 'Only on the server. Opening it downloads it.' : 'Saved on the server'}" aria-label="${m.remote ? 'Only on the server' : 'Saved on the server'}"><svg class="ti" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg></span>` : ''}
       <button type="button" class="add" data-menu="${m.id}" aria-haspopup="menu" aria-label="More for ${esc(m.title)}"><svg class="ti" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg></button></div>`;
@@ -2055,9 +2071,24 @@ const ac = new AudioContext({ sampleRate: RATE }), master = ac.createGain();
 master.connect(ac.destination);
 let play = null, tracks = [], offset = 0, length = 0;
 
+// Answers false when the song is marked too big for this device: that says why the first time,
+// and opens it anyway when it's asked for again.
 async function openSong(id) {
   const meta = library.find(m => m.id === id);
   if (!meta || opening === id || (current?.id === id && tracks.length)) return;
+  if (tooBig(meta) && warnedBig !== id) {
+    warnedBig = id;
+    $('err').textContent = `${meta.title} is too long for this device: the page ran out of memory and reloaded the last time a song this long opened. Open it again to try anyway.`;
+    return false;
+  }
+  if (warnedBig) { $('err').textContent = ''; warnedBig = null; }
+  if (LEAN) { big.opening = { id, need: needOf(meta) }; saveBig(); }
+  const settled = ok => {
+    if (big.opening?.id !== id) return;
+    delete big.opening;
+    if (ok && big.limit != null && needOf(meta) >= big.limit) delete big.limit;
+    saveBig();
+  };
   opening = id;
   stop();
   // A phone can't hold two songs at once: the one playing lets go of its audio before the next decodes.
@@ -2074,8 +2105,10 @@ async function openSong(id) {
     const rhythm = meta.rhythm ? await loadRhythm(meta).catch(e => { console.warn('[stem-splitter] rhythm part:', e); return null; }) : null;
     if (opening !== id) return;
     mixer(meta, { ...Object.fromEntries(rec.tracks.map((t, i) => [t.name, buffers[i]])), Rhythm: rhythm });
+    settled(true);
   } catch (e) {
     console.error(e);
+    settled(false);
     if (opening === id) $('err').textContent = `Couldn't open ${meta.title}: ${e.message || e}`;
     // Live mode goes back to the song that is still open, unless it let go of its audio for this one.
     if (opening === id && letGo) { if (liveOn) exitLive(); closeSong(); }
@@ -3127,7 +3160,12 @@ async function liveGo(pos) {
   setFollow(true);
   $('lvTitle').textContent = library.find(m => m.id === liveSet[pos])?.title || '';
   $('lvArtist').textContent = '· Opening…';
-  await openSong(liveSet[pos]);
+  // Not opened (too big for this device): the open song stays, in its own spot, with the reason.
+  if (await openSong(liveSet[pos]) === false && current) {
+    livePos = Math.max(0, liveSet.indexOf(current.id));
+    liveBuild();
+    $('lvNote').textContent = $('err').textContent;
+  }
 }
 $('lvPlay').onclick = () => play ? stop() : start(countIn && !modal);
 $('lvSeek').oninput = e => seek(e.target.value / 1000 * length);
@@ -3162,7 +3200,7 @@ function liveList() {
     const [bg, ink] = TINTS[library.indexOf(m) % TINTS.length];
     return `<div class="row${current?.id === m.id ? ' cur' : ''}"><button type="button" class="open" data-song="${m.id}"${current?.id === m.id ? ' aria-current="true"' : ''}>
       <span class="ini" style="background:${bg};color:${ink}">${liveTab === 'set' ? k + 1 : esc(initials(m.title))}</span>
-      <span class="txt"><span class="t1">${esc(m.title)}</span><span class="t2">${esc([m.artist, fmt(m.seconds)].filter(Boolean).join(' · '))}</span></span></button></div>`;
+      <span class="txt"><span class="t1">${esc(m.title)}</span><span class="t2${tooBig(m) ? ' bad' : ''}">${esc(songSub(m))}</span></span></button></div>`;
   };
   $('lvSongs').innerHTML = (liveTab === 'lib' ? underHeadings(songs, row) : songs.map(row)).join('') || '<p class="side-note">No songs in your setlist yet. Add them with ⋮ in the library.</p>';
 }
