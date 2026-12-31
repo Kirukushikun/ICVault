@@ -1181,38 +1181,50 @@ const saveSet = () => localStorage.setItem(SET_KEY, JSON.stringify(setlist));
    the browser has an Opus decoder; where it doesn't (iPhones before iOS 26, older Safari) a small
    WebAssembly decoder does the same job, loaded the first time it's needed. */
 const OPUS_WASM = 'https://cdn.jsdelivr.net/npm/opus-decoder@0.7.12/+esm';
+// Phones and tablets give a tab far less memory than a PC, and a decoded song is big (six stems of
+// a 6-minute song are about 830 MB at full rate). There every stem is decoded at 24 kHz, half the
+// memory: still clear for practising, with a little less shimmer on the cymbals.
+const LEAN = /iPhone|iPad|iPod|Android/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) || (navigator.deviceMemory ?? 8) <= 4;
 let webCodecsOpus = null, opusWasm = null;
 const hasWebCodecsOpus = config => (webCodecsOpus ??= typeof AudioDecoder === 'undefined' ? Promise.resolve(false)
   : AudioDecoder.isConfigSupported(config).then(r => !!r.supported, () => false));
 async function unpack(track) {
-  if (await hasWebCodecsOpus(track.config)) {
+  if (!LEAN && await hasWebCodecsOpus(track.config)) {
     try { return await unpackWebCodecs(track); } catch (e) { console.warn('[stem-splitter] WebCodecs could not decode, using the built-in decoder:', e); }
   }
-  return unpackWasm(track);
+  return unpackWasm(track, LEAN ? 24000 : 48000);
 }
-async function unpackWasm(track) {
+async function unpackWasm(track, rate) {
   if (typeof WebAssembly === 'undefined') throw new Error("This browser can't play the tracks (no Opus support).");
-  const { OpusDecoder } = await (opusWasm ??= import(OPUS_WASM).catch(e => { opusWasm = null; throw new Error("Couldn't load the audio decoder. Check the connection and try again."); }));
+  const { OpusDecoder } = await (opusWasm ??= import(OPUS_WASM).catch(() => { opusWasm = null; throw new Error("Couldn't load the audio decoder. Check the connection and try again."); }));
   // The encoder's delay, from the Opus header, is cut like WebCodecs cuts it, so times match on every device.
   const head = track.config.description, preSkip = head?.length >= 12 ? head[10] | (head[11] << 8) : 0;
-  const dec = new OpusDecoder({ channels: 2, preSkip });
+  // The header counts it at 48 kHz; the decoder counts in its own output rate.
+  const dec = new OpusDecoder({ channels: 2, preSkip: Math.round(preSkip * rate / 48000), sampleRate: rate });
   await dec.ready;
-  const chans = [[], []];
-  let frames = 0;
+  // Decoded straight into the buffer that plays, with no second copy: the splitter's packets are
+  // 20 ms each, so the buffer is sized from the packet count. What the encoder's delay leaves
+  // unfilled at the end is a few milliseconds of silence, which isn't worth a copy to cut.
+  let buffer = ac.createBuffer(2, Math.max(1, Math.ceil(track.sizes.length * rate / 50)), rate), frames = 0;
   try {
     // Ten seconds at a time, so the page keeps answering on a phone.
     for (let i = 0, at = 0; i < track.sizes.length; i += 500) {
       const batch = [];
       for (const size of track.sizes.subarray(i, i + 500)) { batch.push(track.bytes.subarray(at, at + size)); at += size; }
       const { channelData, samplesDecoded } = dec.decodeFrames(batch);
-      for (let c = 0; c < 2; c++) chans[c].push(channelData[Math.min(c, channelData.length - 1)].slice(0, samplesDecoded));
+      if (frames + samplesDecoded > buffer.length) buffer = grown(buffer, frames, Math.ceil((frames + samplesDecoded) * 1.25));
+      for (let c = 0; c < 2; c++) buffer.copyToChannel(channelData[Math.min(c, channelData.length - 1)].subarray(0, samplesDecoded), c, frames);
       frames += samplesDecoded;
       await new Promise(ok => setTimeout(ok, 0));
     }
   } finally { dec.free(); }
-  const buffer = ac.createBuffer(2, Math.max(1, frames), 48000);
-  for (let c = 0; c < 2; c++) for (let i = 0, o = 0; i < chans[c].length; o += chans[c][i].length, i++) buffer.copyToChannel(chans[c][i], c, o);
   return buffer;
+}
+// A buffer of a new length holding the first `keep` frames of another.
+function grown(from, keep, length) {
+  const to = ac.createBuffer(from.numberOfChannels, length, from.sampleRate);
+  for (let c = 0; c < from.numberOfChannels; c++) to.copyToChannel(from.getChannelData(c).subarray(0, keep), c);
+  return to;
 }
 async function unpackWebCodecs(track) {
   const chans = [[], []];
@@ -2048,6 +2060,9 @@ async function openSong(id) {
   if (!meta || opening === id || (current?.id === id && tracks.length)) return;
   opening = id;
   stop();
+  // A phone can't hold two songs at once: the one playing lets go of its audio before the next decodes.
+  const letGo = LEAN && tracks.length > 0;
+  if (letGo) { tracks.forEach(t => t.gain.disconnect()); tracks = []; drumEnv = null; }
   renderLibrary();
   try {
     if (meta.remote) await bringHere(meta);
@@ -2062,8 +2077,9 @@ async function openSong(id) {
   } catch (e) {
     console.error(e);
     if (opening === id) $('err').textContent = `Couldn't open ${meta.title}: ${e.message || e}`;
-    // Live mode goes back to the song that is still open.
-    if (opening === id && liveOn && current) liveBuild();
+    // Live mode goes back to the song that is still open, unless it let go of its audio for this one.
+    if (opening === id && letGo) { if (liveOn) exitLive(); closeSong(); }
+    else if (opening === id && liveOn && current) liveBuild();
   } finally {
     if (opening === id) opening = null;
     renderLibrary();
