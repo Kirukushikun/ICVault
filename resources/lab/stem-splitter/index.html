@@ -502,6 +502,13 @@
   /* Splitting on the computer from a phone or tablet: its panel shows on those only. */
   .panel.remote{display:none;gap:12px}
   @media (max-width:900px), (pointer:coarse){.panel.remote{display:flex}}
+  /* On a computer that isn't the station, while another is: links can be split there too. The
+     link goes in the usual box, so this panel shows only the station and how each link is doing. */
+  .panel.remote.desk{display:flex}
+  .panel.remote.desk #rGet{display:none}
+  #toStation{height:48px;padding:0 18px;border-radius:12px;border-color:#065f46;color:#34d399}
+  #toStation:hover:not(:disabled){border-color:#059669}
+  #toStation .dot{width:8px;height:8px;border-radius:50%;background:#34d399;box-shadow:0 0 8px rgba(52,211,153,.6)}
   .r-station{display:flex;align-items:center;gap:8px;font-size:12px;color:#a1a1aa;line-height:1.4}
   .r-station i{flex:none;width:8px;height:8px;border-radius:50%;background:#52525b}
   .r-station.on i{background:#34d399;box-shadow:0 0 8px rgba(52,211,153,.6)}
@@ -609,6 +616,7 @@
           <input type="url" id="url" placeholder="Paste a YouTube link" autocomplete="off" spellcheck="false" aria-label="YouTube link">
         </label>
         <button type="submit" class="go" id="go"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v12"/><path d="M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M15 6a9 9 0 0 0-9 9"/></svg>Split song</button>
+        <button type="button" class="ghost hidden" id="toStation" title="Splits it on the computer that is the splitting station. The song appears here when it's done."><span class="dot"></span>Split on station</button>
       </form>
       <div class="opts">
         <div class="runon">Run on
@@ -632,14 +640,15 @@
       <div class="err" id="err" role="alert"></div>
     </section>
 
-    <!-- A phone or tablet sends links to the computer, which splits them and saves the songs here. -->
+    <!-- A phone or tablet sends links to the computer, which splits them and saves the songs here.
+         A computer can too, while another computer is the station. -->
     <section class="panel remote" id="remotePanel">
       <form class="get" id="rGet">
         <label class="field">
           <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
           <input type="url" id="rUrl" placeholder="Paste a YouTube link" autocomplete="off" spellcheck="false" aria-label="YouTube link to split on your computer">
         </label>
-        <button type="submit" class="go" id="rGo">Split on my PC</button>
+        <button type="submit" class="go" id="rGo">Split on station</button>
       </form>
       <p class="r-station" id="rStation"><i></i><span></span></p>
       <ul class="r-list" id="rList"></ul>
@@ -1894,7 +1903,7 @@ async function askQueue(path = '', options = {}) {
 async function tellQueue(j, body) {
   // How it ended is worth a few tries: lost, the server would think it dropped and split it again.
   for (let tries = body.status === 'splitting' ? 1 : 4, k = 1; ; k++) {
-    try { return await askQueue(`/${j.id}`, { method: 'PATCH', body: JSON.stringify(body) }); }
+    try { return await askQueue(`/${j.id}`, { method: 'PATCH', body: JSON.stringify({ ...body, station: STATION_ID }) }); }
     catch (e) {
       if (e.status === 404 || e.status === 409) {
         if (body.status === 'splitting' && !j.ctl.signal.aborted) { j.cancelled = true; abort(j.id); }
@@ -1906,28 +1915,61 @@ async function tellQueue(j, body) {
   }
 }
 const STATION_KEY = 'stems.station';
-let station = false, stationTimer = 0, stationAsking = false, wake = null;
+// This tab's id as a station: the server lets one tab be the station at a time. It's kept for the
+// tab, so a reload is the same station, and a second tab or another computer is a different one.
+const STATION_ID = sessionStorage.getItem('stems.station-id') || crypto.randomUUID();
+sessionStorage.setItem('stems.station-id', STATION_ID);
+const asStation = (method = 'POST') => ({ method, body: JSON.stringify({ station: STATION_ID }) });
+// Something worth saying about the station that outlasts the next tick: refused, lost, out of touch.
+let station = false, stationTimer = 0, stationAsking = false, stationSwitching = false, stationTrouble = '', wake = null;
 async function stationTick() {
   if (!station || SMALL.matches || stationAsking) return;
-  // Busy with a song already: the next link waits its turn.
-  if (job || queue.length) return stationShow();
   stationAsking = true;
   try {
-    const { request } = await askQueue('/claim', { method: 'POST' });
-    if (request && station) enqueue({ url: request.url, title: 'YouTube link', artist: '', id: request.id, remote: true });
-    stationShow();
+    // Busy with a song already: the next link waits its turn, but the station still checks in,
+    // so phones and other computers don't take it for switched off while it splits.
+    if (job || queue.length) await askQueue('/station', asStation());
+    else {
+      const { request } = await askQueue('/claim', asStation());
+      if (request && station) enqueue({ url: request.url, title: 'YouTube link', artist: '', id: request.id, remote: true });
+    }
+    stationTrouble = '';
   } catch (e) {
-    $('stationNote').textContent = e.message;
-  } finally { stationAsking = false; }
+    // Another computer took over while this one was out of touch (asleep, offline): this one
+    // stops, and whatever it's splitting still finishes.
+    if (e.status === 409) {
+      setStation(false);
+      stationTrouble = 'Another computer became the splitting station while this one was out of touch, so this one stopped. What it was splitting still finishes.';
+    } else {
+      // A moment out of touch: it stays the station and tries again in a few seconds. The server
+      // only counts it as off after a minute and a half without hearing from it.
+      stationTrouble = e.status === 419 || e.status === 401 ? e.message : "Can't reach the server right now. Still the splitting station; trying again…";
+    }
+  } finally { stationAsking = false; stationShow(); }
 }
 function stationShow() {
   const remote = job?.remote;
-  $('stationNote').textContent = !station ? ''
-    : remote ? 'Splitting a link from your phone or tablet.'
-    : job ? 'Links from your phone or tablet wait until this one is done.'
-    : 'Waiting for links from your phone or tablet. Keep this page open.';
+  $('stationNote').textContent = stationTrouble || (!station ? ''
+    : remote ? 'Splitting a link sent from another device.'
+    : job ? 'Links sent from other devices wait until this one is done.'
+    : 'Waiting for links from your other devices. Keep this page open.');
 }
+// Lets go of the station on the server, so another computer can take over straight away.
+const leaveStation = () => askQueue('/station', { ...asStation('DELETE'), keepalive: true }).catch(() => {});
 async function setStation(on) {
+  if (stationSwitching || on === station) return;
+  stationTrouble = '';
+  if (on) {
+    // The server says first whether this tab may be the station: one at a time.
+    stationSwitching = true;
+    $('station').disabled = true;
+    try { await askQueue('/station', asStation()); }
+    catch (e) {
+      stationTrouble = e.status === 409 ? e.message : `Couldn't turn on the splitting station. ${e.message}`;
+      if (e.status === 409) localStorage.setItem(STATION_KEY, '0');
+      return stationShow();
+    } finally { stationSwitching = false; $('station').disabled = false; }
+  }
   station = on;
   localStorage.setItem(STATION_KEY, on ? '1' : '0');
   $('station').setAttribute('aria-pressed', on);
@@ -1939,40 +1981,53 @@ async function setStation(on) {
     try { wake = await navigator.wakeLock?.request('screen'); } catch { wake = null; }
   } else { wake?.release().catch(() => {}); wake = null; }
   stationShow();
+  // The station itself splits what it's given: sending to it from here would be sending to itself.
+  // (It can run before the sending side below is set up, so switching on touches only the page.)
+  if (on) { $('toStation').classList.add('hidden'); $('remotePanel').classList.remove('desk'); }
+  else leaveStation().then(() => refreshQueue());
 }
 $('station').onclick = () => setStation(!station);
 // The screen lock lets go when the tab is hidden; it's asked for again on return.
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && station && (!wake || wake.released)) navigator.wakeLock?.request('screen').then(w => { wake = w; }).catch(() => {});
 });
+// Closing or leaving the page lets go too; a reload takes it back, as the same tab.
+addEventListener('pagehide', () => { if (station) leaveStation(); });
 if (localStorage.getItem(STATION_KEY) === '1' && !SMALL.matches) setStation(true);
 
-// The phone's side.
+// The sending side: a phone or tablet, or a computer while another one is the station.
 let remoteList = [], remoteTimer = 0;
 const remoteShown = () => matchMedia('(max-width:900px), (pointer:coarse)').matches;
+// On a computer: the Split on station button, and the list of what was sent, while a station is on elsewhere.
+function farStation(on) {
+  const desk = !remoteShown() && !station;
+  $('toStation').classList.toggle('hidden', !(desk && on));
+  $('remotePanel').classList.toggle('desk', desk && (on || remoteList.length > 0));
+}
 async function refreshQueue() {
-  if (!remoteShown() || document.hidden) return;
+  if (document.hidden || (!remoteShown() && station)) return;
   try {
     const { requests, station: on } = await askQueue('');
     const wasDone = new Set(remoteList.filter(r => r.status === 'done').map(r => r.id));
     remoteList = requests;
     $('rStation').classList.toggle('on', on);
     $('rStation').querySelector('span').textContent = on
-      ? 'Your computer is ready to split.'
-      : 'Your computer isn’t listening. Links wait until you open the Stem Splitter there and turn on Splitting station.';
+      ? 'A splitting station is on. Links you send split there and appear in your library.'
+      : 'No splitting station is on. Links wait until a computer opens the Stem Splitter and turns on Splitting station.';
+    farStation(on);
     // A song just finished: it's in the library now.
     if (requests.some(r => r.status === 'done' && !wasDone.has(r.id))) refreshServer();
     renderQueue();
   } catch (e) { $('rErr').textContent = e.message; }
-  // Quick while something is on the go, slow otherwise.
+  // Quick while something is on the go, slow otherwise, and slower on a computer that's only checking for a station.
   clearTimeout(remoteTimer);
-  remoteTimer = setTimeout(refreshQueue, remoteList.some(r => r.status === 'waiting' || r.status === 'splitting') ? 3000 : 15000);
+  remoteTimer = setTimeout(refreshQueue, remoteList.some(r => r.status === 'waiting' || r.status === 'splitting') ? 3000 : remoteShown() ? 15000 : 30000);
 }
 function renderQueue() {
   $('rList').innerHTML = remoteList.map(r => {
     const name = r.title || r.url.replace(/^https?:\/\/(www\.)?/, '');
-    const text = r.status === 'waiting' ? 'Waiting for your computer'
-      : r.status === 'splitting' ? `Splitting on your computer… ${r.progress}%`
+    const text = r.status === 'waiting' ? 'Waiting for the splitting station'
+      : r.status === 'splitting' ? `Splitting on the station… ${r.progress}%`
       : r.status === 'done' ? 'Ready. Tap to open.' : r.error || 'Splitting failed.';
     const body = `<span class="t1">${esc(name)}</span><span class="t2">${esc(text)}</span>${r.status === 'splitting' || r.status === 'waiting' ? `<span class="bar"><i style="width:${r.progress}%"></i></span>` : ''}`;
     return `<li class="${r.status}">${r.status === 'done' ? `<button type="button" class="txt" data-open-song="${r.id}">${body}</button>` : `<span class="txt">${body}</span>`}
@@ -1992,23 +2047,24 @@ $('rList').onclick = async e => {
     refreshQueue();
   }
 };
-$('rGet').onsubmit = async e => {
-  e.preventDefault();
-  const url = $('rUrl').value.trim();
-  if (!url) { $('rUrl').focus(); return; }
-  $('rErr').textContent = '';
-  // A song already split just opens.
+// Sends the link in a box to the station; a song already split just opens.
+async function sendLink(input, button, err) {
+  const url = input.value.trim();
+  if (!url) { input.focus(); return; }
+  err.textContent = '';
   const vid = url.match(/(?:v=|youtu\.be\/|\/(?:shorts|embed|live|v)\/)([\w-]{11})/)?.[1];
   const have = vid && library.find(m => m.from && m.from.includes(vid));
-  if (have) { $('rUrl').value = ''; openSong(have.id); return; }
-  $('rGo').disabled = true;
+  if (have) { input.value = ''; openSong(have.id); return; }
+  button.disabled = true;
   try {
     await askQueue('', { method: 'POST', body: JSON.stringify({ url }) });
-    $('rUrl').value = '';
+    input.value = '';
     refreshQueue();
-  } catch (err) { $('rErr').textContent = err.message; }
-  finally { $('rGo').disabled = false; }
-};
+  } catch (e) { err.textContent = e.message; }
+  finally { button.disabled = false; }
+}
+$('rGet').onsubmit = e => { e.preventDefault(); sendLink($('rUrl'), $('rGo'), $('rErr')); };
+$('toStation').onclick = () => sendLink($('url'), $('toStation'), $('err'));
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshQueue(); });
 refreshQueue();
 

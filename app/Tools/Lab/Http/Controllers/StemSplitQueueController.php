@@ -12,20 +12,28 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /**
  * Splitting on your computer from a phone or tablet. The small screen sends a YouTube link
  * here; the computer, with the Stem Splitter open as a splitting station, asks for the next
  * link every few seconds, splits it as it would any other, saves the song to the server and
  * says it's done. Nothing is split here: this only passes the links and the progress along.
+ *
+ * There is one station at a time. Each station tab has its own id; the first to ask holds the
+ * job until it lets go or stops checking in, and any other is refused meanwhile. A station busy
+ * with a song of its own still checks in, so it doesn't look switched off while it splits.
  */
 class StemSplitQueueController extends Controller
 {
     /** Links that can wait at once. */
     public const MAX_WAITING = 10;
 
-    /** A station that hasn't asked for this long is taken to be off. */
-    public const STATION_SECONDS = 20;
+    /**
+     * A station that hasn't checked in for this long is taken to be off. It checks in every few
+     * seconds, but a browser slows a tab that's in the background to once a minute.
+     */
+    public const STATION_SECONDS = 90;
 
     /** A split that hasn't moved for this long was dropped (the computer slept, the tab closed): it waits again. */
     public const STALE_MINUTES = 6;
@@ -69,11 +77,36 @@ class StemSplitQueueController extends Controller
         return response()->json(['request' => $split->fresh()->toPage()], 201);
     }
 
-    /** The station asking for work: the oldest link waiting, now splitting, or none. */
+    /**
+     * A tab becoming the station, or the station checking in while it's busy. 409 while another
+     * tab is the station.
+     */
+    public function station(Request $request): JsonResponse
+    {
+        $this->holdStation($request);
+
+        return response()->json(['station' => true]);
+    }
+
+    /** The station switched off, or its tab closing: another can take over straight away. */
+    public function leave(Request $request): Response
+    {
+        $id = $request->validate(['station' => ['required', 'string', 'max:64']])['station'];
+        $key = $this->stationKey($request->user()->id);
+        Cache::lock("$key.lock", 5)->block(3, function () use ($key, $id) {
+            if ((Cache::get($key)['id'] ?? null) === $id) {
+                Cache::forget($key);
+            }
+        });
+
+        return response()->noContent();
+    }
+
+    /** The station asking for work: the oldest link waiting, now splitting, or none. 409 when it isn't the station. */
     public function claim(Request $request): JsonResponse
     {
         $user = $request->user()->id;
-        $this->stationSeen($user);
+        $this->holdStation($request);
 
         StemSplitRequest::where('user_id', $user)->where('status', StemSplitRequest::SPLITTING)
             ->where('updated_at', '<', now()->subMinutes(self::STALE_MINUTES))
@@ -103,7 +136,9 @@ class StemSplitQueueController extends Controller
             'error' => ['nullable', 'string', 'max:300'],
         ]);
         $user = $request->user()->id;
-        $this->stationSeen($user);
+        // A station that lost its place (it was out of touch, and another took over) still
+        // finishes what it has; it only keeps the place if it still holds it.
+        $this->stationSeen($user, $request->input('station'));
         $split = $this->find($request, $uuid);
 
         if ($split->status !== StemSplitRequest::SPLITTING) {
@@ -140,13 +175,45 @@ class StemSplitQueueController extends Controller
         return StemSplitRequest::where('user_id', $request->user()->id)->where('uuid', $uuid)->firstOrFail();
     }
 
-    private function stationSeen(int $user): void
+    private function stationKey(int $user): string
     {
-        Cache::put("stem-splitter.station.$user", now()->getTimestamp(), self::STATION_SECONDS * 3);
+        return "stem-splitter.station.$user";
+    }
+
+    /** The tab that is the station now, if one has checked in lately: ['id' => …, 'at' => …]. */
+    private function currentStation(int $user): ?array
+    {
+        $now = Cache::get($this->stationKey($user));
+
+        return is_array($now) && now()->getTimestamp() - (int) ($now['at'] ?? 0) <= self::STATION_SECONDS ? $now : null;
+    }
+
+    /** Makes the asking tab the station, or keeps it so; refused while another tab is. */
+    private function holdStation(Request $request): void
+    {
+        $id = $request->validate(['station' => ['required', 'string', 'max:64']])['station'];
+        $user = $request->user()->id;
+        $key = $this->stationKey($user);
+        Cache::lock("$key.lock", 5)->block(3, function () use ($user, $key, $id) {
+            $now = $this->currentStation($user);
+            if ($now && $now['id'] !== $id) {
+                throw new HttpException(409, 'Another computer is already the splitting station. Turn it off there first. If it was just closed, this frees up within '.self::STATION_SECONDS.' seconds.');
+            }
+            Cache::put($key, ['id' => $id, 'at' => now()->getTimestamp()], self::STATION_SECONDS * 3);
+        });
+    }
+
+    /** The station's progress counts as checking in, while it still holds the place. */
+    private function stationSeen(int $user, mixed $id): void
+    {
+        $now = $this->currentStation($user);
+        if ($now && $now['id'] === $id) {
+            Cache::put($this->stationKey($user), ['id' => $id, 'at' => now()->getTimestamp()], self::STATION_SECONDS * 3);
+        }
     }
 
     private function stationOn(int $user): bool
     {
-        return now()->getTimestamp() - (int) Cache::get("stem-splitter.station.$user", 0) <= self::STATION_SECONDS;
+        return $this->currentStation($user) !== null;
     }
 }

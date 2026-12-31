@@ -80,7 +80,7 @@ Route::middleware('auth')->group(function () {
         Route::patch('/layers/{layer}/playbooks/order', [StackController::class, 'orderPlaybooks'])->name('playbooks.order');
         Route::patch('/playbooks/{playbook}', [StackController::class, 'updatePlaybook'])->name('playbooks.update');
         Route::patch('/playbooks/{playbook}/move', [StackController::class, 'movePlaybook'])->name('playbooks.move');
-        Route::delete('/playbooks/{playbook}',[StackController::class, 'destroyPlaybook'])->name('playbooks.destroy');
+        Route::delete('/playbooks/{playbook}', [StackController::class, 'destroyPlaybook'])->name('playbooks.destroy');
     });
 
     Route::prefix('lab')->name('lab.')->group(function () {
@@ -113,6 +113,8 @@ Route::middleware('auth')->group(function () {
             Route::get('/', [StemSplitQueueController::class, 'index'])->name('index');
             Route::post('/', [StemSplitQueueController::class, 'store'])->middleware('throttle:20,1')->name('store');
             Route::post('/claim', [StemSplitQueueController::class, 'claim'])->name('claim');
+            Route::post('/station', [StemSplitQueueController::class, 'station'])->name('station');
+            Route::delete('/station', [StemSplitQueueController::class, 'leave'])->name('leave');
             Route::patch('/{uuid}', [StemSplitQueueController::class, 'update'])->name('update');
             Route::delete('/{uuid}', [StemSplitQueueController::class, 'destroy'])->name('destroy');
         });
