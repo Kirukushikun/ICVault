@@ -2581,6 +2581,9 @@ function closeSong() {
 const now = () => play ? Math.min(length, Math.max(play.from, ac.currentTime - play.at)) : offset;
 function start(countIn = false) {
   if (!tracks.length) return;
+  // On an iPhone, page audio counts as game sounds and the silent switch mutes it. Saying it is
+  // playback, like a music app, lets the song play while ringtones and notifications stay silent.
+  if (navigator.audioSession) navigator.audioSession.type = 'playback';
   ac.resume();
   if (offset >= length) offset = 0;
   // A count-in is "tok, tok, tok, tik" at a steady 100 beats a minute, whatever the song.
