@@ -1177,8 +1177,44 @@ let setlist = (() => { try { return JSON.parse(localStorage.getItem(SET_KEY)) ||
 const setIds = () => setlist.ids.filter(id => library.some(m => m.id === id));
 const saveSet = () => localStorage.setItem(SET_KEY, JSON.stringify(setlist));
 
-/* Opus through WebCodecs: about 1/10 the size of plain audio, and decoded again on open. */
+/* Opus: about 1/10 the size of plain audio, and decoded again on open. WebCodecs decodes it where
+   the browser has an Opus decoder; where it doesn't (iPhones before iOS 26, older Safari) a small
+   WebAssembly decoder does the same job, loaded the first time it's needed. */
+const OPUS_WASM = 'https://cdn.jsdelivr.net/npm/opus-decoder@0.7.12/+esm';
+let webCodecsOpus = null, opusWasm = null;
+const hasWebCodecsOpus = config => (webCodecsOpus ??= typeof AudioDecoder === 'undefined' ? Promise.resolve(false)
+  : AudioDecoder.isConfigSupported(config).then(r => !!r.supported, () => false));
 async function unpack(track) {
+  if (await hasWebCodecsOpus(track.config)) {
+    try { return await unpackWebCodecs(track); } catch (e) { console.warn('[stem-splitter] WebCodecs could not decode, using the built-in decoder:', e); }
+  }
+  return unpackWasm(track);
+}
+async function unpackWasm(track) {
+  if (typeof WebAssembly === 'undefined') throw new Error("This browser can't play the tracks (no Opus support).");
+  const { OpusDecoder } = await (opusWasm ??= import(OPUS_WASM).catch(e => { opusWasm = null; throw new Error("Couldn't load the audio decoder. Check the connection and try again."); }));
+  // The encoder's delay, from the Opus header, is cut like WebCodecs cuts it, so times match on every device.
+  const head = track.config.description, preSkip = head?.length >= 12 ? head[10] | (head[11] << 8) : 0;
+  const dec = new OpusDecoder({ channels: 2, preSkip });
+  await dec.ready;
+  const chans = [[], []];
+  let frames = 0;
+  try {
+    // Ten seconds at a time, so the page keeps answering on a phone.
+    for (let i = 0, at = 0; i < track.sizes.length; i += 500) {
+      const batch = [];
+      for (const size of track.sizes.subarray(i, i + 500)) { batch.push(track.bytes.subarray(at, at + size)); at += size; }
+      const { channelData, samplesDecoded } = dec.decodeFrames(batch);
+      for (let c = 0; c < 2; c++) chans[c].push(channelData[Math.min(c, channelData.length - 1)].slice(0, samplesDecoded));
+      frames += samplesDecoded;
+      await new Promise(ok => setTimeout(ok, 0));
+    }
+  } finally { dec.free(); }
+  const buffer = ac.createBuffer(2, Math.max(1, frames), 48000);
+  for (let c = 0; c < 2; c++) for (let i = 0, o = 0; i < chans[c].length; o += chans[c][i].length, i++) buffer.copyToChannel(chans[c][i], c, o);
+  return buffer;
+}
+async function unpackWebCodecs(track) {
   const chans = [[], []];
   let frames = 0, rate = track.config.sampleRate, failed = null;
   const dec = new AudioDecoder({
