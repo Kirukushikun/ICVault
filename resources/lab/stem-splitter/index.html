@@ -519,6 +519,10 @@
   .r-list .t1{font-size:14px;font-weight:600;color:#fafafa;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .r-list .t2{font-size:12px;color:#a1a1aa}
   .r-list .failed .t2{color:#fda4af}
+  .r-list .now .t2{color:#fafafa}
+  .r-list .n{flex:none;width:18px;font-size:12px;font-weight:600;color:#71717a;text-align:center}
+  .lineup{display:flex;flex-direction:column;gap:8px}
+  .lineup-head{font-size:12px;font-weight:600;color:#a1a1aa;text-transform:uppercase;letter-spacing:.06em}
   .r-list .done .t2{color:#34d399}
   .r-list .bar{height:3px;border-radius:3px;background:#26262f;overflow:hidden}
   .r-list .bar i{display:block;height:100%;background:#be123c;transition:width .4s}
@@ -635,6 +639,11 @@
         <div class="step"><div class="track-bar"><i></i></div><span>1 · Get the audio</span></div>
         <div class="step"><div class="track-bar"><i></i></div><span>2 · Split</span></div>
         <div class="step"><div class="track-bar"><i></i></div><span>3 · Save</span></div>
+      </div>
+      <!-- Links waiting their turn, pasted here or sent from other devices. Shown once there's more than the one splitting. -->
+      <div class="lineup hidden" id="lineup">
+        <span class="lineup-head" id="lineupHead"></span>
+        <ol class="r-list" id="lineupList"></ol>
       </div>
       <button type="button" class="ghost warn hidden" id="stopSplit" style="align-self:flex-start">Stop splitting</button>
       <div class="err" id="err" role="alert"></div>
@@ -1440,7 +1449,7 @@ async function refreshServer() {
     let list, turn;
     // Asks again if something here changed the server while it was answering.
     do { turn = server.turn; list = await (await ask('')).json(); } while (turn !== server.turn);
-    Object.assign(server, { up: true, used: list.used, cap: list.cap });
+    Object.assign(server, { up: true, used: list.used, cap: list.cap, autoSave: !!list.autoSave });
     const there = new Map(list.songs.map(s => [s.id, s]));
     library = library.filter(m => !m.remote || there.has(m.id) || busy.has(m.id));
     for (const s of list.songs) if (!library.some(m => m.id === s.id)) library.push({ ...s, remote: true, vm: { version: s.version, dirty: false } });
@@ -1497,6 +1506,9 @@ $('menuServer').onclick = () => { $('songMenu').hidePopover(); removeFromServer(
 let tab = 'lib', current = null, opening = null;
 const SMALL = matchMedia('(max-width:900px), (pointer:coarse) and (max-height:500px)');
 const queue = [], failures = [];
+// On the splitting station: links from other devices still waiting on the server. They're
+// taken one at a time once the station is free, and only listed here until then.
+let farWaiting = [];
 function showTab(t) {
   tab = t;
   $('tabLib').setAttribute('aria-pressed', t === 'lib'); $('tabSet').setAttribute('aria-pressed', t === 'set');
@@ -1632,8 +1644,45 @@ function renderLibrary() {
   const bytes = library.reduce((a, m) => a + (m.remote ? 0 : m.bytes || 0), 0);
   $('libNote').textContent = SMALL.matches ? 'Songs saved to the server show here. Opening one downloads it to this device.' : `Every song you split is saved in this browser${bytes ? ` (${mb(bytes)})` : ''}. Use ⋮ to save one to the server${server.up ? ` (${server.used < 2 ** 30 ? mb(server.used) : (server.used / 2 ** 30).toFixed(1) + ' GB'} of ${Math.round(server.cap / 2 ** 30)} GB used)` : ''} or add it to your setlist.`;
   renderSet();
+  renderLineup();
 }
+// The split panel's line-up: the song splitting now, then the rest in the order they'll go.
+function renderLineup() {
+  const far = farWaiting.filter(r => !queue.some(j => j.id === r.id));
+  const count = queue.length + far.length;
+  $('lineup').classList.toggle('hidden', count < 2);
+  if (count < 2) return;
+  $('lineupHead').textContent = `Line-up · ${count - (job ? 1 : 0)} waiting`;
+  $('lineupList').innerHTML = queue.map((j, k) => {
+    const now = job === j;
+    const name = j.title !== 'YouTube link' ? j.title : j.url ? j.url.replace(/^https?:\/\/(www\.)?/, '') : j.title;
+    const text = now ? j.status : `Waiting to split${j.remote ? ' · sent from another device' : ''}`;
+    return `<li class="${now ? 'now' : 'waiting'}"><span class="n">${k + 1}</span>
+      <span class="txt"><span class="t1">${esc(name)}</span><span class="t2">${esc(text)}</span>${now ? `<span class="bar"><i style="width:${Math.round(j.pct * 100)}%"></i></span>` : ''}</span>
+      <button type="button" data-cancel="${j.id}" ${j.ctl.signal.aborted ? 'disabled' : ''} aria-label="${now ? 'Stop splitting' : 'Remove'} ${esc(name)}">${CROSS}</button></li>`;
+  }).join('') + far.map((r, k) => {
+    const name = r.title || r.url.replace(/^https?:\/\/(www\.)?/, '');
+    return `<li class="waiting"><span class="n">${queue.length + k + 1}</span>
+      <span class="txt"><span class="t1">${esc(name)}</span><span class="t2">Waiting to split · sent from another device</span></span>
+      <button type="button" data-drop-far="${r.id}" aria-label="Remove ${esc(name)}">${CROSS}</button></li>`;
+  }).join('');
+}
+$('lineupList').onclick = e => {
+  const cancel = e.target.closest('[data-cancel]'), drop = e.target.closest('[data-drop-far]');
+  if (cancel) abort(cancel.dataset.cancel);
+  // Taken off the server's queue, so the device that sent it sees it gone.
+  if (drop) {
+    farWaiting = farWaiting.filter(r => r.id !== drop.dataset.dropFar); renderLineup();
+    askQueue(`/${drop.dataset.dropFar}`, { method: 'DELETE' }).catch(err => { if (err.status !== 404) $('err').textContent = err.message; });
+  }
+};
 function updateJobRow() {
+  const now = $('lineupList').querySelector('.now');
+  if (now && job) {
+    now.querySelector('.t2').textContent = job.status;
+    now.querySelector('.bar i').style.width = Math.round(job.pct * 100) + '%';
+    if (job.title !== 'YouTube link') now.querySelector('.t1').textContent = job.title;
+  }
   // Cheaper than redrawing the whole list on every progress tick.
   const row = [...$('songs').querySelectorAll('.row')].find(r => !r.dataset.id && r.querySelector('.bar'));
   if (!row || !job) return;
@@ -1864,6 +1913,10 @@ async function workOn(j) {
     await sending;
     if (!meta.vm) throw new Error("Split, but it couldn't be saved to the server.");
     await tellQueue(j, { status: 'done', title: meta.title });
+  } else if (server.autoSave) {
+    // "Save new splits to the server" is on in Settings. Its progress shows under
+    // the song in the library; the next split doesn't wait for it.
+    saveToServer(meta);
   }
 }
 
@@ -1928,8 +1981,14 @@ async function stationTick() {
   try {
     // Busy with a song already: the next link waits its turn, but the station still checks in,
     // so phones and other computers don't take it for switched off while it splits.
-    if (job || queue.length) await askQueue('/station', asStation());
-    else {
+    if (job || queue.length) {
+      await askQueue('/station', asStation());
+      // What's lined up behind it on the server, oldest first, for the line-up.
+      const { requests } = await askQueue('');
+      farWaiting = station ? requests.filter(r => r.status === 'waiting').reverse() : [];
+      renderLineup();
+    } else {
+      if (farWaiting.length) { farWaiting = []; renderLineup(); }
       const { request } = await askQueue('/claim', asStation());
       if (request && station) enqueue({ url: request.url, title: 'YouTube link', artist: '', id: request.id, remote: true });
     }
@@ -1979,7 +2038,7 @@ async function setStation(on) {
     stationTick();
     // Keeps the screen, and so the computer, awake while it waits.
     try { wake = await navigator.wakeLock?.request('screen'); } catch { wake = null; }
-  } else { wake?.release().catch(() => {}); wake = null; }
+  } else { wake?.release().catch(() => {}); wake = null; farWaiting = []; renderLineup(); }
   stationShow();
   // The station itself splits what it's given: sending to it from here would be sending to itself.
   // (It can run before the sending side below is set up, so switching on touches only the page.)

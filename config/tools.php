@@ -181,6 +181,13 @@ return [
                             'max' => 100,
                             'default' => 8,
                         ],
+                        'auto_save' => [
+                            'type' => 'toggle',
+                            'label' => 'Save new splits to the server',
+                            'help' => 'Every song you split goes to the server by itself, ready to open on any device. Off, it stays in that browser until you choose Save to server in its menu.',
+                            'icon' => 'cloud-upload',
+                            'default' => false,
+                        ],
                     ],
                     'panel' => StemStorage::class,
                 ],

@@ -269,6 +269,16 @@ class StemSongTest extends TestCase
         $this->assertModelExists($other);
     }
 
+    public function test_the_page_hears_whether_new_splits_save_to_the_server(): void
+    {
+        $this->getJson(route('lab.stems.songs.index'))->assertJsonPath('autoSave', false);
+        $this->get(route('settings', 'lab.stem-splitter'))->assertSee('Save new splits to the server');
+
+        Livewire::test(SettingsPage::class, ['section' => 'lab.stem-splitter'])->set('values.auto_save', true)->assertDispatched('setting-saved');
+
+        $this->getJson(route('lab.stems.songs.index'))->assertJsonPath('autoSave', true);
+    }
+
     private function begin(string $meta = '{"title":"Song","seconds":1}', int $bytes = 10, string $id = self::ID): TestResponse
     {
         return $this->send('POST', route('lab.stems.songs.store', [$id, 'bytes' => $bytes]), $meta);

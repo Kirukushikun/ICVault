@@ -3,6 +3,7 @@
 namespace App\Tools\Lab\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Platform\Settings\Settings;
 use App\Tools\Lab\Models\StemSong;
 use App\Tools\Lab\Services\StemSongStore;
 use Illuminate\Http\JsonResponse;
@@ -35,6 +36,7 @@ class StemSongController extends Controller
                 ]),
             'used' => $this->songs->used(),
             'cap' => $this->songs->cap(),
+            'autoSave' => (bool) app(Settings::class)->get('lab.stem-splitter', 'auto_save'),
         ])->header('Cache-Control', 'no-store');
     }
 
